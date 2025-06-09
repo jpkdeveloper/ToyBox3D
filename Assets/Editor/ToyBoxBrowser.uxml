@@ -1,0 +1,54 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <Style src="project://database/Assets/Editor/ToyBoxBrowser.uss?fileID=7433441132597879392&amp;guid=8fa3e4854c936f84b8089c562811389d&amp;type=3#ToyBoxBrowser" />
+    <Style src="project://database/Assets/Editor/UnityColor.uss?fileID=7433441132597879392&amp;guid=384b50d7e466f0848a3c530c41dd2007&amp;type=3#UnityColor" />
+    <ui:VisualElement style="flex-direction: column; flex-grow: 1; align-items: stretch;">
+        <ui:VisualElement class="unity-title-bar-background window-outline" style="height: 40px; flex-shrink: 0; flex-grow: 0; flex-direction: row; align-items: center; padding-left: 10px;">
+            <uie:ToolbarSearchField />
+        </ui:VisualElement>
+        <ui:VisualElement style="flex-grow: 1; flex-direction: row; justify-content: flex-start; align-self: stretch; align-items: flex-start; align-content: auto; flex-shrink: 0; overflow: visible; flex-basis: 0;">
+            <ui:VisualElement name="VisualElement" style="flex-grow: 1;">
+                <ui:ScrollView name="PrefabScrollView" mode="Vertical" vertical-scroller-visibility="Auto" horizontal-scroller-visibility="Hidden" class="unity-window-background" style="flex-grow: 1; flex-shrink: 1; background-color: rgb(56, 56, 56); overflow: hidden; align-content: flex-start; align-items: flex-start; align-self: auto; justify-content: space-evenly; flex-basis: auto;" />
+                <ui:VisualElement class="window-outline unity-window-background" style="flex-shrink: 1; flex-grow: 0; flex-direction: row; align-items: center; align-self: auto; justify-content: center; margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0;">
+                    <uie:ToolbarSearchField />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="Toolbar" class="window-outline" style="height: auto; background-color: rgb(56, 56, 56); flex-shrink: 1; flex-grow: 0; flex-direction: column; align-items: center; padding-left: 0; justify-content: flex-start; align-content: auto; align-self: stretch; flex-wrap: nowrap; -unity-text-outline-width: 0; width: auto; margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; flex-basis: auto; overflow: hidden; padding-top: 0; padding-right: 0; padding-bottom: 0; min-width: 200px;">
+                <ui:VisualElement class="tool-container-outer unity-default-background">
+                    <ui:Label text="Tools" style="align-self: center;" />
+                    <ui:VisualElement name="ToolButtons" class="tool-container-inner tool-container-buttons">
+                        <ui:Button text="Brush" name="PaintBrush" />
+                        <ui:Button text="Erase" name="EraseBrush" />
+                        <ui:Button text="Select" name="SelectTool" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="tool-container-outer unity-default-background">
+                    <ui:Label text="Block Rotation" style="align-self: center;" />
+                    <ui:VisualElement name="RotateButtons" class="tool-container-buttons">
+                        <ui:Button text="Rotate Left" name="RotateLeft" style="align-content: auto;" />
+                        <ui:Button text="Rotate Right" name="RotateRight" style="align-items: auto; align-content: auto;" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="tool-container-outer unity-default-background">
+                    <ui:Label text="Grid Layer" style="align-self: center;" />
+                    <ui:VisualElement style="flex-direction: row; flex-grow: 1; flex-basis: auto; justify-content: center; align-items: auto; flex-wrap: nowrap; align-self: flex-start; align-content: auto; flex-shrink: 0;">
+                        <ui:VisualElement class="tool-container-buttons" style="flex-shrink: 0;">
+                            <ui:Button text="▲" name="LayerUp" />
+                            <ui:Button text="▼" name="LayerDown" />
+                        </ui:VisualElement>
+                        <ui:IntegerField value="0" max-length="-1" name="LayerText" style="flex-grow: 1; flex-basis: 1px; flex-shrink: 0; width: 90px;" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="tool-container-outer unity-default-background">
+                    <ui:Label text="Debug" style="align-self: center;" />
+                    <ui:Button text="Clear Cells" name="ClearCells" />
+                </ui:VisualElement>
+                <ui:VisualElement class="tool-container-outer unity-default-background">
+                    <ui:Label text="Preview" style="align-self: center;" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="unity-title-bar-background" style="height: 40px; flex-shrink: 0; flex-grow: 0; flex-direction: row-reverse; align-items: center; padding-left: 10px;">
+            <ui:Slider name="PrefabSizeSlider" high-value="100" value="50" fill="false" low-value="0" style="flex-grow: 0; width: 100px; flex-shrink: 1; flex-direction: row; margin-right: 10px;" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,11 @@
+.unity-title-bar-background {
+    background-color: var(--unity-colors-inspector_titlebar-background);
+}
+
+.unity-default-background {
+    background-color: var(--unity-colors-default-background);
+}
+
+.unity-window-background {
+    background-color: var(--unity-colors-window-background);
+}

@@ -1,0 +1,13 @@
+<engine:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:engine="UnityEngine.UIElements" xmlns:editor="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="True">
+    <Style src="project://database/Assets/Editor/ToyBoxInspector.uss?fileID=7433441132597879392&amp;guid=74390882f8ccceb4dba70dc204455752&amp;type=3#ToyBoxInspector" />
+    <engine:VisualElement name="VisualElement" class="border-section" style="flex-grow: 0; flex-shrink: 1; width: auto; height: auto;">
+        <engine:Button text="Open Prefab Scene" style="margin-top: 5px; margin-right: 5px; margin-bottom: 5px; margin-left: 5px;" />
+    </engine:VisualElement>
+    <engine:VisualElement enabled="false" class="inner-section" style="flex-grow: 1; flex-shrink: 0; border-top-left-radius: 10px; border-top-right-radius: 10px; border-bottom-right-radius: 10px; border-bottom-left-radius: 10px; margin-top: 10px; margin-right: 10px; margin-bottom: 10px; margin-left: 10px;">
+        <engine:ScrollView enabled="false" mode="Horizontal">
+            <engine:VisualElement class="property-border" style="flex-grow: 0;">
+                <editor:PropertyField name="CellSize" />
+            </engine:VisualElement>
+        </engine:ScrollView>
+    </engine:VisualElement>
+</engine:UXML>

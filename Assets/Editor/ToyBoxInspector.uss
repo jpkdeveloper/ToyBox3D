@@ -1,0 +1,33 @@
+.button {
+    background-color: var(--unity-colors-button-background);
+}
+
+.selected-entry {
+    background-color: rgba(62, 125, 173, 0.42);
+    -unity-background-image-tint-color: rgba(255, 255, 255, 0.74);
+}
+
+.border-section {
+    background-color: var(--unity-colors-window-background);
+}
+
+.property-border {
+    background-color: var(--unity-colors-headerbar_column-background);
+    margin-top: 5px;
+    margin-right: 5px;
+    margin-bottom: 5px;
+    margin-left: 5px;
+    border-top-width: 2px;
+    border-right-width: 2px;
+    border-bottom-width: 2px;
+    border-left-width: 2px;
+    border-top-left-radius: 5px;
+    border-top-right-radius: 5px;
+    border-bottom-right-radius: 5px;
+    border-bottom-left-radius: 5px;
+}
+
+.background-color {
+    background-color: var(--unity-colors-default-background);
+}
+
