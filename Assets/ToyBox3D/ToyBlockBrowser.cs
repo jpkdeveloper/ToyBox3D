@@ -42,11 +42,15 @@ namespace ToyBox3D
         public event System.Action OnClearCells;
         public event System.Action OnRotateBlockLeft;
         public event System.Action OnRotateBlockRight;
+        public event System.Action<ToyBlock> OnBlockSelected;
+        public event System.Action OnBlockDeselected;
 
         public void Init(
             System.Action onClearCells = null,
             System.Action onRotateLeft = null,
-            System.Action onRotateRight = null)
+            System.Action onRotateRight = null,
+            System.Action<ToyBlock> onBlockSelected = null,
+            System.Action onBlockDeselected = null)
         {
             if (onClearCells != null)
                 OnClearCells += onClearCells;
@@ -56,6 +60,12 @@ namespace ToyBox3D
 
             if (onRotateRight != null)
                 OnRotateBlockRight += onRotateRight;
+
+            if (onBlockSelected != null)
+                OnBlockSelected += onBlockSelected;
+
+            if (onBlockDeselected != null)
+                OnBlockDeselected += onBlockDeselected;
         }
 
         public void OnEnable()
@@ -122,7 +132,7 @@ namespace ToyBox3D
 
                 entry.RegisterCallback<ClickEvent>(evt =>
                 {
-                    HighlightEntry(entry);
+                    SelectEntry(entry);
                 });
             }
 
@@ -170,9 +180,6 @@ namespace ToyBox3D
 
             rotateLeftButton = rootVisualElement.Q<Button>("RotateLeft");
             rotateRightButton = rootVisualElement.Q<Button>("RotateRight");
-
-            rotateLeftButton.clicked += RotateLeft;
-            rotateRightButton.clicked += RotateRight;
 
             layerTextField = rootVisualElement.Q<IntegerField>("LayerText");
             layerUpButton = rootVisualElement.Q<Button>("LayerUp");
@@ -265,7 +272,7 @@ namespace ToyBox3D
 
                 entry.RegisterCallback<ClickEvent>(evt =>
                 {
-                    HighlightEntry(entry);
+                    SelectEntry(entry);
                 });
             }
         }
@@ -292,20 +299,16 @@ namespace ToyBox3D
             }
         }
 
-        public void RotateLeft()
-        {
-            // currentRotation = (BlockRotation)(((int)currentRotation + 3) % 4);
-            // Debug.Log("Rotated Left. New rotation: " + currentRotation);
-        }
 
-        public void RotateRight()
+        private void SelectEntry(VisualElement entry)
         {
-            // currentRotation = (BlockRotation)(((int)currentRotation + 1) % 4);
-            // Debug.Log("Rotated Right. New rotation: " + currentRotation);
-        }
+            if (entry == null) return;
 
-        private void HighlightEntry(VisualElement entry)
-        {
+            if (!toyBlockPreviewDict.TryGetValue(entry, out ToyBlock toyBlock))
+            {
+                return;
+            }
+
             DeselectEntry();
             selectedEntry = entry;
 
@@ -317,6 +320,8 @@ namespace ToyBox3D
 
             prefabElement?.MarkDirtyRepaint();
             labelSpace?.MarkDirtyRepaint();
+
+            OnBlockSelected?.Invoke(toyBlock);
         }
 
         private void DeselectEntry()
@@ -324,6 +329,8 @@ namespace ToyBox3D
             if (selectedEntry == null)
                 return;
 
+            OnBlockDeselected?.Invoke();
+            
             var prefabElement = selectedEntry.Q<VisualElement>("PrefabElement");
             var labelSpace = selectedEntry.Q<VisualElement>("LabelSpace");
 
@@ -345,18 +352,6 @@ namespace ToyBox3D
                 return true; // preview ready, unsubscribe
             }
             return false; // preview not ready yet
-        }
-
-        public bool TryGetSelectedEntry(out ToyBlock toyBlock)
-        {
-            toyBlock = null;
-
-            if (selectedEntry != null && toyBlockPreviewDict != null)
-            {
-                toyBlockPreviewDict.TryGetValue(selectedEntry, out toyBlock);
-            }
-
-            return toyBlock != null;
         }
     }
 }
