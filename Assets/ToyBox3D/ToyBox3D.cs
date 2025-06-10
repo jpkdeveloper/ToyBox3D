@@ -5,7 +5,7 @@ using System;
 
 namespace ToyBox3D
 {
-    
+
 #if UNITY_EDITOR
     [DisallowMultipleComponent]
     [ExecuteAlways]
@@ -33,8 +33,6 @@ namespace ToyBox3D
         public Color QuadrantGridColor => quadrantGridColor;
         public Color CellGridColor => cellGridColor;
         public Color SelectedCellColor => selectedCellColor;
-
-        public float GridLength => 200;
 
         [HideInInspector, SerializeField] private Vector3 cellScale = Vector3.one;
         [HideInInspector, SerializeField] private Vector3Int quadrantSize = Vector3Int.one;
@@ -95,6 +93,12 @@ namespace ToyBox3D
 
         private bool RegisterBlock(BlockEntry blockEntry)
         {
+            if (blockEntry == null || blockEntry.Asset == null)
+            {
+                Debug.LogError("Null entry");
+                return false;
+            }
+
             ToyBlock asset = blockEntry.Asset;
 
             // Don't register prefab assets, only instances
@@ -213,18 +217,37 @@ namespace ToyBox3D
             Vector3 worldPos = GridToWorld(cellIndex);
             return new Vector3(
                 worldPos.x + CellScale.x * 0.5f,
-                worldPos.y,
+                worldPos.y + CellScale.x * 0.5f,
                 worldPos.z + CellScale.z * 0.5f
             );
         }
 
-
         public Vector3 GetGridSize()
         {
-            float gridSizeX = QuadrantSize.x * CellScale.x;
-            float gridSizeZ = QuadrantSize.z * CellScale.z;
+            float x = QuadrantSize.x * CellScale.x;
+            float y = QuadrantSize.y * CellScale.y;
+            float z = QuadrantSize.z * CellScale.z;
 
-            return new(gridSizeX, 0, gridSizeZ);
+            return new(x, y, z);
+        }
+
+        public Vector3 GetClosestCellPivot(Vector3 worldPos)
+        {
+            float x = Mathf.Floor(worldPos.x / CellScale.x) * CellScale.x;
+            float y = Mathf.Floor(worldPos.y / CellScale.y) * CellScale.y;
+            float z = Mathf.Floor(worldPos.z / CellScale.z) * CellScale.z;
+
+            return new Vector3(x, y, z);
+        }
+
+        public Vector3 GetClosestQuadrantPivot(Vector3 worldPos)
+        {
+            Vector3 gridSize = GetGridSize();
+            float x = Mathf.Floor(worldPos.x / gridSize.x) * gridSize.x;
+            float y = Mathf.Floor(worldPos.x / gridSize.y) * gridSize.y;
+            float z = Mathf.Floor(worldPos.z / gridSize.z) * gridSize.z;
+
+            return new Vector3(x, y, z);
         }
 
         private void OnValidate()
@@ -245,6 +268,15 @@ namespace ToyBox3D
                 cell.y * CellScale.y,
                 cell.z * CellScale.z
             );
+        }
+
+        public Vector3Int WorldToCell(Vector3 worldPos)
+        {
+            int x = Mathf.FloorToInt(worldPos.x / CellScale.x);
+            int y = Mathf.FloorToInt(worldPos.y / CellScale.y);
+            int z = Mathf.FloorToInt(worldPos.z / CellScale.z);
+
+            return new Vector3Int(x, y, z);
         }
 
         public void Deserialize()

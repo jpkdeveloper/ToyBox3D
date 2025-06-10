@@ -1,47 +1,36 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-public class Render
+namespace ToyBox3D
 {
-
-    public Render(Mesh mesh, Material material, Matrix4x4 matrix)
+    public class Render
     {
-        this.mesh = mesh;
-        this.material = material;
-        this.matrix = matrix;
-    }
+        public Mesh Mesh { get; }
+        public Material Material { get; }
+        public Matrix4x4 Matrix { get; set; }
 
-    private Mesh mesh;
-    public Mesh Mesh
-    {
-        get => mesh;
-        set
+        public Render(Mesh mesh, Material material, Matrix4x4 matrix)
         {
-            if (mesh != null) Object.DestroyImmediate(mesh);
-            mesh = value;
+            Mesh = mesh;
+            Material = material;
+            Matrix = matrix;
         }
-    }
 
-    private Material material;
-    public Material Material
-    {
-        get => material;
-        set
+        public void Draw(Camera viewport, Matrix4x4 basis)
         {
-            if (material != null) Object.DestroyImmediate(material);
-            material = value;
+            var renderParams = new RenderParams(Material)
+            {
+                camera = viewport
+            };
+
+            Matrix4x4 orientation = basis * Matrix;
+            Graphics.RenderMesh(renderParams, Mesh, 0, orientation);
         }
-    }
 
-    private Matrix4x4 matrix = Matrix4x4.identity;
-    public Matrix4x4 Matrix
-    {
-        get => matrix;
-        set => matrix = value;
-    }
-
-    public void Destroy()
-    {
-        if (Mesh != null) Object.DestroyImmediate(mesh);
-        if (Material != null) Object.DestroyImmediate(material);
+        public void Destroy()
+        {
+            if (Mesh != null) Object.DestroyImmediate(Mesh);
+            if (Material != null) Object.DestroyImmediate(Material);
+        }
     }
 }

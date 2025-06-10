@@ -17,17 +17,16 @@ namespace ToyBox3D
             public Vector3 MouseIntersect;
             public Vector3 ForwardIntersect;
             public Vector3Int? SelectedCell;
-            public ToyBlock SelectedBlock;
-            public BlockRotation BlockRotation;
-        }//
-
+        }
 
         private ToyBox3D toyBox => (ToyBox3D)target;
         private ToyBoxBrowser browser;
-        private GridRender render;
+        private GridRender gridRender;
         private Plane worldPlane;
         private VisualTreeAsset uxml;
         private BlockRotation blockRotation;
+        private ToyBlock selectedBlock;
+        private int currentLayer = 0;
 
         public override VisualElement CreateInspectorGUI()
         {
@@ -56,16 +55,28 @@ namespace ToyBox3D
             browser = ToyBoxBrowser.ShowWindow();
 
             browser.Init(
-                onClearCells: () => ClearAllCells(),
-                onRotateLeft: () => RotateBlockLeft(),
-                onRotateRight: () => RotateBlockRight()
+                onClearCells: ClearAllCells,
+                onRotateLeft: RotateBlockLeft,
+                onRotateRight: RotateBlockRight,
+                onBlockSelected: SelectToyBlock,
+                onBlockDeselected: DeselectToyBlock,
+                onLayerIncremented: () => ++currentLayer,
+                onLayerDecremented: () => --currentLayer,
+                onLayerInput: (value) => currentLayer = value
             );
 
-            render = new(toyBox);
+            gridRender = new();
 
-            worldPlane = new(Vector3.up, Vector3.zero);
-            render.BuildQuadrantGridRender();
-            render.BuildCellGridRender();
+            ChangeLayer(0);
+
+            gridRender.BuildQuadrantGridRender(
+                toyBox.CellScale,
+                toyBox.QuadrantSize,
+                toyBox.QuadrantGridColor);
+
+            gridRender.BuildCellGridRender(
+                toyBox.CellScale,
+                toyBox.CellGridColor);
         }
 
         public override void OnInspectorGUI()
@@ -75,7 +86,7 @@ namespace ToyBox3D
 
         private void OnDisable()
         {
-            render?.Destroy();
+            gridRender?.Destroy();
         }
 
 
@@ -87,8 +98,8 @@ namespace ToyBox3D
             var camera = sceneView.camera;
             Vector3 mouseIntersect = GetMouseIntersection(Event.current.mousePosition);
             Vector3 forwardIntersect = GetForwardIntersection(camera);
-            Vector3Int selectedCell = GetSelectedCell(mouseIntersect);
-            browser.TryGetSelectedEntry(out var block);
+            Vector3Int selectedCell = toyBox.WorldToCell(mouseIntersect);
+            selectedCell.y = currentLayer;
 
             var context = new FrameContext
             {
@@ -96,11 +107,8 @@ namespace ToyBox3D
                 MouseIntersect = mouseIntersect,
                 ForwardIntersect = forwardIntersect,
                 SelectedCell = selectedCell,
-                SelectedBlock = block,
-                BlockRotation = blockRotation,
             };
 
-            HandleRebuild(context);
             HandleInput(context);
             HandleRender(context);
 
@@ -174,13 +182,13 @@ namespace ToyBox3D
 
         private bool ApplyEntryToCell(FrameContext ctx)
         {
-            if (ctx.SelectedCell == null || ctx.SelectedBlock == null)
+            if (ctx.SelectedCell == null || selectedBlock == null)
                 return false;
 
             if (browser.CurrentTool != ToolType.Paint)
                 return false;
 
-            return toyBox.TryInsertBlock(ctx.SelectedCell.Value, ctx.BlockRotation, ctx.SelectedBlock);
+            return toyBox.TryInsertBlock(ctx.SelectedCell.Value, blockRotation, selectedBlock);
         }
 
         // private bool ClearEntryFromCell(FrameContext ctx)
@@ -193,6 +201,12 @@ namespace ToyBox3D
 
         //     return toyBox.ClearCellBlock(ctx.SelectedCell.Value);
         // }
+
+        private int ChangeLayer(int layer)
+        {
+            worldPlane = new(Vector3.up, layer);
+            return currentLayer = layer;
+        }
 
         private void ClearAllCells()
         {
@@ -232,40 +246,24 @@ namespace ToyBox3D
             return sceneView != null;
         }
 
-        private Vector3Int GetSelectedCell(Vector3 mouseIntersect)
-        {
-            int x = Mathf.FloorToInt(mouseIntersect.x / toyBox.CellScale.x);
-            int y = 0;
-            int z = Mathf.FloorToInt(mouseIntersect.z / toyBox.CellScale.z);
-
-            return new Vector3Int(x, y, z);
-        }
-
-        private void HandleRebuild(FrameContext ctx)
-        {
-            // // //TODO: Make a 3D wire grid setup for this
-            if (ctx.SelectedBlock != null)
-            {
-                render.BuildSelectedCell(ctx.SelectedBlock.BlockSize);
-            }
-
-            else render.BuildSelectedCell(Vector3Int.one);
-        }
-
         private void HandleRender(FrameContext ctx)
         {
-            //Quaternion currentRot = ToyBox3DUtility.RotateCellOffset(ctx.BlockRotation);
+            Vector3 cellPivot = toyBox.GetClosestCellPivot(ctx.MouseIntersect);
+            cellPivot.y = currentLayer;
 
-            render.MoveQuadrentGridRender(ctx.ForwardIntersect);
-            render.MoveCellGridRender(ctx.MouseIntersect);
-            render.DrawQuadrantGridRender(ctx.Camera);
-            render.DrawCellGridRender(ctx.Camera);
+            Vector3 quadrantPivot = toyBox.GetClosestQuadrantPivot(ctx.ForwardIntersect);
+            quadrantPivot.y = currentLayer;
 
-            if (ctx.SelectedBlock != null)
+            gridRender.DrawCellGridRender(ctx.Camera, cellPivot);
+            gridRender.DrawQuadrantGridRender(ctx.Camera, quadrantPivot);
+
+            if (selectedBlock != null)
             {
-                render.ModifySelectedCellRender(ctx.SelectedCell, ctx.SelectedBlock.BlockSize, Quaternion.identity);
+                //render.ModifySelectedCellRender(ctx.SelectedCell, selectedBlock.BlockSize, Quaternion.identity);
+                //render.ModifySelectedBlockRender(ctx.SelectedCell, selectedBlock.BlockSize, blockRotation);
                 //render.DrawSelectedCellRender(ctx.Camera);
-                DrawSelectedCells(ctx.SelectedCell.Value, ctx.SelectedBlock.BlockSize, ctx.BlockRotation);
+                DrawSelectedCells(ctx.SelectedCell.Value, selectedBlock.BlockSize, blockRotation);
+
             }
         }
 
@@ -281,6 +279,22 @@ namespace ToyBox3D
             Debug.Log(blockRotation);
         }
 
+        private void SelectToyBlock(ToyBlock toyBlock)
+        {
+            selectedBlock = toyBlock;
+
+            if (toyBlock != null)
+            {
+                //render.BuildSelectedCellRender(selectedBlock.BlockSize);
+                gridRender.BuildSelectedBlockRender(selectedBlock);
+            }
+        }
+
+        private void DeselectToyBlock()
+        {
+            selectedBlock = null;
+        }
+
         private void DrawSelectedCells(Vector3Int baseCell, Vector3Int size, BlockRotation rotation)
         {
             Vector3 mid = baseCell + new Vector3(0.5f, 0.5f, 0.5f);
@@ -291,7 +305,7 @@ namespace ToyBox3D
                 {
                     Vector3Int localOffset = new(
                         Mathf.FloorToInt(x - size.x / 2),
-                        0,
+                        currentLayer,
                         Mathf.FloorToInt(z - size.z / 2)
                     );
 
