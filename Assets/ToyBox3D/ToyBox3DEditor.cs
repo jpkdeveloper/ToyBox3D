@@ -26,6 +26,7 @@ namespace ToyBox3D
         private VisualTreeAsset uxml;
         private BlockRotation blockRotation;
         private ToyBlock selectedBlock;
+        private int currentLayer = 0;
 
         public override VisualElement CreateInspectorGUI()
         {
@@ -58,12 +59,15 @@ namespace ToyBox3D
                 onRotateLeft: RotateBlockLeft,
                 onRotateRight: RotateBlockRight,
                 onBlockSelected: SelectToyBlock,
-                onBlockDeselected: DeselectToyBlock
+                onBlockDeselected: DeselectToyBlock,
+                onLayerIncremented: () => ++currentLayer,
+                onLayerDecremented: () => --currentLayer,
+                onLayerInput: (value) => currentLayer = value
             );
 
             gridRender = new();
 
-            worldPlane = new(Vector3.up, Vector3.zero);
+            ChangeLayer(0);
 
             gridRender.BuildQuadrantGridRender(
                 toyBox.CellScale,
@@ -95,7 +99,8 @@ namespace ToyBox3D
             Vector3 mouseIntersect = GetMouseIntersection(Event.current.mousePosition);
             Vector3 forwardIntersect = GetForwardIntersection(camera);
             Vector3Int selectedCell = toyBox.WorldToCell(mouseIntersect);
-            
+            selectedCell.y = currentLayer;
+
             var context = new FrameContext
             {
                 Camera = camera,
@@ -197,6 +202,12 @@ namespace ToyBox3D
         //     return toyBox.ClearCellBlock(ctx.SelectedCell.Value);
         // }
 
+        private int ChangeLayer(int layer)
+        {
+            worldPlane = new(Vector3.up, layer);
+            return currentLayer = layer;
+        }
+
         private void ClearAllCells()
         {
             Debug.Log("Clearing Cells");
@@ -237,9 +248,14 @@ namespace ToyBox3D
 
         private void HandleRender(FrameContext ctx)
         {
+            Vector3 cellPivot = toyBox.GetClosestCellPivot(ctx.MouseIntersect);
+            cellPivot.y = currentLayer;
 
-            gridRender.DrawCellGridRender(ctx.Camera, toyBox.GetClosestCellPivot(ctx.MouseIntersect));
-            gridRender.DrawQuadrantGridRender(ctx.Camera, toyBox.GetClosestQuadrantPivot(ctx.ForwardIntersect));
+            Vector3 quadrantPivot = toyBox.GetClosestQuadrantPivot(ctx.ForwardIntersect);
+            quadrantPivot.y = currentLayer;
+
+            gridRender.DrawCellGridRender(ctx.Camera, cellPivot);
+            gridRender.DrawQuadrantGridRender(ctx.Camera, quadrantPivot);
 
             if (selectedBlock != null)
             {
@@ -289,7 +305,7 @@ namespace ToyBox3D
                 {
                     Vector3Int localOffset = new(
                         Mathf.FloorToInt(x - size.x / 2),
-                        0,
+                        currentLayer,
                         Mathf.FloorToInt(z - size.z / 2)
                     );
 

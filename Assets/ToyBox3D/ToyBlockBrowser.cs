@@ -33,9 +33,7 @@ namespace ToyBox3D
         private Button clearCellsButton;
 
 
-        private int currentLayer = 0;
-        public int CurrentLayer => currentLayer;
-
+        private int layerDisplay = 0;
         private ToolType currentTool = ToolType.Select;
         public ToolType CurrentTool => currentTool;
 
@@ -44,13 +42,19 @@ namespace ToyBox3D
         public event System.Action OnRotateBlockRight;
         public event System.Action<ToyBlock> OnBlockSelected;
         public event System.Action OnBlockDeselected;
+        public event System.Func<int> OnLayerIncremented;
+        public event System.Func<int> OnLayerDecremented;
+        public event System.Func<int, int> OnLayerInput;
 
         public void Init(
             System.Action onClearCells = null,
             System.Action onRotateLeft = null,
             System.Action onRotateRight = null,
             System.Action<ToyBlock> onBlockSelected = null,
-            System.Action onBlockDeselected = null)
+            System.Action onBlockDeselected = null,
+            System.Func<int> onLayerIncremented = null,
+            System.Func<int> onLayerDecremented = null,
+            System.Func<int, int> onLayerInput = null)
         {
             if (onClearCells != null)
                 OnClearCells += onClearCells;
@@ -66,6 +70,15 @@ namespace ToyBox3D
 
             if (onBlockDeselected != null)
                 OnBlockDeselected += onBlockDeselected;
+
+            if (onLayerIncremented != null)
+                OnLayerIncremented += onLayerIncremented;
+
+            if (onLayerDecremented != null)
+                OnLayerDecremented += onLayerDecremented;
+
+            if (onLayerInput != null)
+                OnLayerInput += onLayerInput;
         }
 
         public void OnEnable()
@@ -184,43 +197,36 @@ namespace ToyBox3D
             layerTextField = rootVisualElement.Q<IntegerField>("LayerText");
             layerUpButton = rootVisualElement.Q<Button>("LayerUp");
             layerDownButton = rootVisualElement.Q<Button>("LayerDown");
-            layerTextField.value = currentLayer;
+            layerTextField.value = layerDisplay;
 
             clearCellsButton = rootVisualElement.Q<Button>("ClearCells");
 
-            if (clearCellsButton != null)
+
+            clearCellsButton.clicked += () => OnClearCells?.Invoke();
+            rotateLeftButton.clicked += () => OnRotateBlockLeft?.Invoke();
+            rotateRightButton.clicked += () => OnRotateBlockRight?.Invoke();
+            
+            layerUpButton.clicked += () =>
             {
-                clearCellsButton.clicked += () => OnClearCells?.Invoke();
-            }
+                if (OnLayerIncremented != null)
+                    layerDisplay = OnLayerIncremented.Invoke();
 
-            if (rotateLeftButton != null)
+                layerTextField.value = layerDisplay;
+            };
+
+            layerDownButton.clicked += () =>
             {
-                rotateLeftButton.clicked += () => OnRotateBlockLeft?.Invoke();
-            }
+                if (OnLayerDecremented != null)
+                    layerDisplay = OnLayerDecremented.Invoke();
 
-            if (rotateRightButton != null)
+                layerTextField.value = layerDisplay;
+            };
+
+            layerTextField.RegisterValueChangedCallback(evt =>
             {
-                rotateRightButton.clicked += () => OnRotateBlockRight?.Invoke();
-            }
-
-            // layerTextField.RegisterValueChangedCallback(evt =>
-            // {
-            //     currentLayer = evt.newValue;
-            //     layerTextField.value = currentLayer;
-            // });
-
-            // layerUpButton.clicked += () =>
-            // {
-            //     currentLayer++;
-            //     layerTextField.value = currentLayer;
-            // };
-
-            // layerDownButton.clicked += () =>
-            // {
-            //     currentLayer--;
-            //     layerTextField.value = currentLayer;
-            // };
-
+                if (OnLayerInput != null)
+                    layerDisplay = OnLayerInput.Invoke(evt.newValue);
+            });
             // refreshButton = rootVisualElement.Q<Button>("RefreshButton");
             // if (refreshButton != null)
             // {
