@@ -60,9 +60,9 @@ namespace ToyBox3D
                 onRotateRight: RotateBlockRight,
                 onBlockSelected: SelectToyBlock,
                 onBlockDeselected: DeselectToyBlock,
-                onLayerIncremented: () => ++currentLayer,
-                onLayerDecremented: () => --currentLayer,
-                onLayerInput: (value) => currentLayer = value
+                onLayerIncremented: () => ChangeLayer(currentLayer + 1),
+                onLayerDecremented: () => ChangeLayer(currentLayer - 1),
+                onLayerInput: (value) => ChangeLayer(value)
             );
 
             gridRender = new();
@@ -204,7 +204,7 @@ namespace ToyBox3D
 
         private int ChangeLayer(int layer)
         {
-            worldPlane = new(Vector3.up, layer);
+            worldPlane = new(Vector3.up, -layer);
             return currentLayer = layer;
         }
 
@@ -305,7 +305,7 @@ namespace ToyBox3D
                 {
                     Vector3Int localOffset = new(
                         Mathf.FloorToInt(x - size.x / 2),
-                        currentLayer,
+                        0,
                         Mathf.FloorToInt(z - size.z / 2)
                     );
 
