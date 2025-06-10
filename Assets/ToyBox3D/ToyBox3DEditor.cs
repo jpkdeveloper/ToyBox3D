@@ -54,6 +54,8 @@ namespace ToyBox3D
         {
             browser = ToyBoxBrowser.ShowWindow();
 
+            Debug.Log("HELLOS");
+
             browser.Init(
                 onClearCells: ClearAllCells,
                 onRotateLeft: RotateBlockLeft,
@@ -88,8 +90,6 @@ namespace ToyBox3D
         {
             gridRender?.Destroy();
         }
-
-
 
         void OnSceneGUI()
         {
@@ -133,6 +133,23 @@ namespace ToyBox3D
                     RotateBlockLeft();
                     e.Use();
                 }
+            }
+
+            if (e.type == EventType.ScrollWheel && e.shift)
+            {
+                Debug.Log(e.delta);
+                if (e.delta.x > 0)
+                {
+                    ChangeLayer(currentLayer - 1);
+                }
+
+                else if (e.delta.x < 0)
+                {
+                    ChangeLayer(currentLayer + 1);
+                }
+
+                e.Use(); // Prevent Unity from also zooming the scene
+                return;
             }
 
             // Only respond to left or right mouse button on mouse down or drag
@@ -205,6 +222,7 @@ namespace ToyBox3D
         private int ChangeLayer(int layer)
         {
             worldPlane = new(Vector3.up, -layer);
+            browser.UpdateLayerDisplay(layer);
             return currentLayer = layer;
         }
 

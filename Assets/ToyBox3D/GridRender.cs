@@ -153,8 +153,9 @@ namespace ToyBox3D
                 Vector3.one
             );
 
+            Debug.Log(cellGridRender);
+
             Material material = cellGridRender.Material;
-            Matrix4x4 matrix = cellGridRender.Matrix;
 
             material.SetPass(0);
             material.SetFloat("_FadeDistance", 200 * 0.1f);
@@ -174,7 +175,6 @@ namespace ToyBox3D
             );
 
             Material material = quadrantGridRender.Material;
-            Matrix4x4 matrix = quadrantGridRender.Matrix;
 
             material.SetPass(0);
             material.SetFloat("_FadeDistance", 200 * 0.5f);

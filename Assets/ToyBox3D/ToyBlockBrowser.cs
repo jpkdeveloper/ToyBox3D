@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
@@ -32,29 +33,29 @@ namespace ToyBox3D
 
         private Button clearCellsButton;
 
-
-        private int layerDisplay = 0;
         private ToolType currentTool = ToolType.Select;
         public ToolType CurrentTool => currentTool;
 
-        public event System.Action OnClearCells;
-        public event System.Action OnRotateBlockLeft;
-        public event System.Action OnRotateBlockRight;
-        public event System.Action<ToyBlock> OnBlockSelected;
-        public event System.Action OnBlockDeselected;
-        public event System.Func<int> OnLayerIncremented;
-        public event System.Func<int> OnLayerDecremented;
-        public event System.Func<int, int> OnLayerInput;
+        public event Action OnClearCells;
+        public event Action OnRotateBlockLeft;
+        public event Action OnRotateBlockRight;
+        public event Action<ToyBlock> OnBlockSelected;
+        public event Action OnBlockDeselected;
+        public event Action OnLayerIncremented;
+        public event Action OnLayerDecremented;
+        public event Action<int> OnLayerInput;
+
+        private int currentLayer = 0;
 
         public void Init(
-            System.Action onClearCells = null,
-            System.Action onRotateLeft = null,
-            System.Action onRotateRight = null,
-            System.Action<ToyBlock> onBlockSelected = null,
-            System.Action onBlockDeselected = null,
-            System.Func<int> onLayerIncremented = null,
-            System.Func<int> onLayerDecremented = null,
-            System.Func<int, int> onLayerInput = null)
+            Action onClearCells = null,
+            Action onRotateLeft = null,
+            Action onRotateRight = null,
+            Action<ToyBlock> onBlockSelected = null,
+            Action onBlockDeselected = null,
+            Action onLayerIncremented = null,
+            Action onLayerDecremented = null,
+            Action<int> onLayerInput = null)
         {
             if (onClearCells != null)
                 OnClearCells += onClearCells;
@@ -81,7 +82,7 @@ namespace ToyBox3D
                 OnLayerInput += onLayerInput;
         }
 
-        public void OnEnable()
+        private void OnEnable()
         {
             mainUXML = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/Editor/ToyBoxBrowser.uxml");
             prefabEntryTemplate = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/Editor/ToyBoxBlockEntry.uxml");
@@ -89,7 +90,7 @@ namespace ToyBox3D
             previewCallbacks = new Dictionary<VisualElement, EditorApplication.CallbackFunction>();
         }
 
-        public void OnDisable()
+        private void OnDisable()
         {
             // Unsubscribe all preview callbacks to avoid leaks
             foreach (var callback in previewCallbacks.Values)
@@ -97,6 +98,16 @@ namespace ToyBox3D
                 EditorApplication.update -= callback;
             }
             previewCallbacks.Clear();
+        }
+
+        public void UpdateLayerDisplay(int value)
+        {
+            if (layerTextField != null)
+            {
+                layerTextField.value = value;
+            }
+
+            currentLayer = value;
         }
 
         public void CreateGUI()
@@ -197,7 +208,6 @@ namespace ToyBox3D
             layerTextField = rootVisualElement.Q<IntegerField>("LayerText");
             layerUpButton = rootVisualElement.Q<Button>("LayerUp");
             layerDownButton = rootVisualElement.Q<Button>("LayerDown");
-            layerTextField.value = layerDisplay;
 
             clearCellsButton = rootVisualElement.Q<Button>("ClearCells");
 
@@ -205,28 +215,20 @@ namespace ToyBox3D
             clearCellsButton.clicked += () => OnClearCells?.Invoke();
             rotateLeftButton.clicked += () => OnRotateBlockLeft?.Invoke();
             rotateRightButton.clicked += () => OnRotateBlockRight?.Invoke();
-            
-            layerUpButton.clicked += () =>
-            {
-                if (OnLayerIncremented != null)
-                    layerDisplay = OnLayerIncremented.Invoke();
 
-                layerTextField.value = layerDisplay;
-            };
-
-            layerDownButton.clicked += () =>
-            {
-                if (OnLayerDecremented != null)
-                    layerDisplay = OnLayerDecremented.Invoke();
-
-                layerTextField.value = layerDisplay;
-            };
+            layerUpButton.clicked += () => OnLayerIncremented?.Invoke();
+            layerDownButton.clicked += () => OnLayerDecremented?.Invoke();
 
             layerTextField.RegisterValueChangedCallback(evt =>
             {
-                if (OnLayerInput != null)
-                    layerDisplay = OnLayerInput.Invoke(evt.newValue);
+                if (int.TryParse(evt.newValue.ToString(), out int value))
+                {
+                    OnLayerInput?.Invoke(value);
+                }
             });
+
+            UpdateLayerDisplay(currentLayer);
+                        
             // refreshButton = rootVisualElement.Q<Button>("RefreshButton");
             // if (refreshButton != null)
             // {
