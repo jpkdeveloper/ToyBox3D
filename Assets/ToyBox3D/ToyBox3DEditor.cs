@@ -190,7 +190,7 @@ namespace ToyBox3D
                 {
                     if (e.button == 0)
                     {
-                        Debug.Log("Select start");
+                        Debug.LogFormat("Select start: {0}", ctx.MouseIntersect);
                         used = true;
                     }
                 }
@@ -198,7 +198,7 @@ namespace ToyBox3D
                 {
                     if (e.button == 0)
                     {
-                        Debug.Log("Select end");
+                        Debug.LogFormat("Select end: {0}", ctx.MouseIntersect);
                         used = true;
                     }
                 }
