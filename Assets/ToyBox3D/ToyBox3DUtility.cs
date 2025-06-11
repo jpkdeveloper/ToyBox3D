@@ -20,37 +20,38 @@ namespace ToyBox3D
 
     public static class ToyBox3DUtility
     {
-        public static Mesh BuildQuadMesh(
-            Vector3 bl, Vector3 br, Vector3 tr, Vector3 tl,
-            Color color)
+        public static Mesh BuildQuadMesh(Vector2 size, Color color)
         {
             List<Vector3> verts = new();
             List<int> tris = new();
             List<Color> colors = new();
-            int index = 0;
+
+            float halfWidth = size.x * 0.5f;
+            float halfHeight = size.y * 0.5f;
+
+            // Corners in clockwise order (starting bottom-left)
+            Vector3 bl = new(-halfWidth, 0, -halfHeight);
+            Vector3 br = new(halfWidth, 0, -halfHeight);
+            Vector3 tr = new(halfWidth, 0, halfHeight);
+            Vector3 tl = new(-halfWidth, 0, halfHeight);
 
             verts.Add(bl);
             verts.Add(br);
             verts.Add(tr);
             verts.Add(tl);
 
-            colors.Add(color);
-            colors.Add(color);
-            colors.Add(color);
-            colors.Add(color);
+            for (int i = 0; i < 4; i++)
+                colors.Add(color);
 
-            tris.Add(index + 0);
-            tris.Add(index + 1);
-            tris.Add(index + 2);
-            tris.Add(index + 0);
-            tris.Add(index + 2);
-            tris.Add(index + 3);
+            tris.Add(0); tris.Add(1); tris.Add(2);
+            tris.Add(0); tris.Add(2); tris.Add(3);
 
             Mesh mesh = new();
             mesh.SetVertices(verts);
             mesh.SetColors(colors);
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateBounds();
+            mesh.RecalculateNormals();
 
             return mesh;
         }

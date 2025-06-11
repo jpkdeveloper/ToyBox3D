@@ -77,7 +77,6 @@ namespace ToyBox3D
                             Mathf.FloorToInt(z - size.z / 2)
                         );
 
-                        // Rotate local offset by block rotation
                         Vector3Int rotatedOffset = ToyBox3DUtility.RotateCellOffset(localOffset, rotation);
 
                         Vector3Int worldPos = originCell + rotatedOffset;

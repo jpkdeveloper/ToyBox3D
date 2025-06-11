@@ -6,30 +6,43 @@ namespace ToyBox3D
 {
     public class GridRender
     {
-        private Render cellGridRender;
-        private Render quadrantGridRender;
-        private List<Render> selectedCellRenders = new();
-        private List<Render> selectedBlockRenders = new();
+        private RenderTransform cellGridRender;
+        private RenderTransform quadrantGridRender;
+        private RenderTransform selectedCellRenders;
+        private RenderTransform selectedBlockRenders;
 
         #region Build Methods
 
         public void BuildCellGridRender(Vector3 cellScale, Color color)
         {
+            cellGridRender?.Destroy();
+
             Mesh mesh = ToyBox3DUtility.BuildGridLineMesh(
                 new(cellScale.x, cellScale.z),
                 new(100, 100),
                 color
             );
 
-            Material material = cellGridRender == null
-                ? new Material(Shader.Find("Custom/GridShader"))
-                : cellGridRender.Material;
+            Material material = new(Shader.Find("Custom/GridShader"))
+            {
+                renderQueue = 2501
+            };
 
-            cellGridRender = new Render(mesh, material, Matrix4x4.identity);
+            material.SetFloat("_FadeDistance", 200 * 0.1f);
+
+            cellGridRender = new(
+                new Matrix(Matrix4x4.identity),
+                new[]
+                {
+                    new Render(mesh, material, new Matrix(Matrix4x4.identity)),
+                }
+            );
         }
 
         public void BuildQuadrantGridRender(Vector3 cellScale, Vector3 quadrantSize, Color color)
         {
+            quadrantGridRender?.Destroy();
+
             Vector2 size = new(
                 cellScale.x * quadrantSize.x,
                 cellScale.z * quadrantSize.z
@@ -41,22 +54,25 @@ namespace ToyBox3D
                 color
             );
 
-            Material material = quadrantGridRender == null
-                ? new Material(Shader.Find("Custom/GridShader"))
-                : quadrantGridRender.Material;
+            Material material = new(Shader.Find("Custom/GridShader"))
+            {
+                renderQueue = 2502
+            };
 
-            quadrantGridRender = new Render(mesh, material, Matrix4x4.identity);
+            material.SetFloat("_FadeDistance", 200 * 0.5f);
+
+            quadrantGridRender = new RenderTransform(
+                new Matrix(Matrix4x4.identity),
+                new[]
+                {
+                    new Render(mesh, material, new Matrix(Matrix4x4.identity))
+                }
+            );
         }
 
         public void BuildSelectedCellRender(Vector3 cellScale, Vector3Int numCells, Color color)
         {
-
-            foreach (Render render in selectedCellRenders)
-            {
-                render.Destroy();
-            }
-
-            selectedCellRenders.Clear();
+            selectedCellRenders?.Destroy();
             
             Vector3 size = new(
                 cellScale.x * numCells.x,
@@ -64,32 +80,32 @@ namespace ToyBox3D
                 cellScale.z * numCells.z
             );
 
-            float halfX = size.x * 0.5f;
-            float halfZ = size.z * 0.5f;
-
-            Vector3 bl = new(-halfX, 0, -halfZ);
-            Vector3 br = new(halfX, 0, -halfZ);
-            Vector3 tr = new(halfX, 0, halfZ);
-            Vector3 tl = new(-halfX, 0, halfZ);
-
-            Mesh baseQuad = ToyBox3DUtility.BuildQuadMesh(bl, br, tr, tl, color);
+            Mesh baseQuad = ToyBox3DUtility.BuildQuadMesh(new(size.x, size.z), color);
             Mesh wireCube = ToyBox3DUtility.BuildWireCubeMesh(size, color);
 
-            Material baseMaterial = new(Shader.Find("Custom/GridShader"));
-            Material wireMaterial = new(Shader.Find("Custom/GridShader"));
+            Material baseMaterial = new(Shader.Find("Custom/QuadShader"))
+            {
+                color = color
+            };
 
-            selectedCellRenders.Add(new(baseQuad, baseMaterial, Matrix4x4.identity));
-            selectedCellRenders.Add(new(wireCube, wireMaterial, Matrix4x4.identity));
+            baseMaterial.SetInt("_Cull", 0);
+            baseMaterial.renderQueue = 2506;
+
+            selectedCellRenders = new RenderTransform(
+                new Matrix(Matrix4x4.identity),
+                new[]
+                {
+                    new Render(baseQuad, baseMaterial, new(Matrix4x4.identity)),
+                    new Render(wireCube, baseMaterial, new(Matrix4x4.identity))
+                }
+            );
         }
 
         public void BuildSelectedBlockRender(ToyBlock toyBlock)
         {
-            foreach (Render render in selectedBlockRenders)
-            {
-                render.Destroy();
-            }
+            selectedBlockRenders?.Destroy();
 
-            selectedBlockRenders.Clear();
+            var renderList = new List<Render>();
 
             MeshFilter[] meshFilters = toyBlock.GetComponentsInChildren<MeshFilter>(includeInactive: true);
 
@@ -103,88 +119,38 @@ namespace ToyBox3D
                 Material materialCopy = UnityEngine.Object.Instantiate(renderer.sharedMaterial);
                 Matrix4x4 localToWorld = mf.transform.localToWorldMatrix;
 
-                selectedBlockRenders.Add(new Render(meshCopy, materialCopy, localToWorld));
+                renderList.Add(new Render(meshCopy, materialCopy, new Matrix(localToWorld)));
             }
-        }
 
+            selectedBlockRenders = new RenderTransform(
+                new Matrix(Matrix4x4.identity),
+                renderList.ToArray()
+            );
+        }
 
         #endregion
 
-        public void ModifySelectedBlockRender(Vector3Int? pivot, Vector3Int size, BlockRotation rotation)
+        #region Modify Methods
+
+        public void ModifyCellGridRender(Vector3 pos)
         {
-            if (pivot == null) return;
+            Render render = cellGridRender.Renders[0];
+            render.Matrix.Position = pos;
 
-            Vector3 pivotPos = pivot.Value + new Vector3(0.5f, 0f, 0.5f); // Center of cell
-
-            Vector3 offset = new(
-                size.x % 2 != 0 ? -1f : 0f,
-                0f,
-                size.z % 2 != 0 ? -1f : 0f
-            );
-
-            float angle = (float)rotation;
-            Quaternion rot = Quaternion.Euler(0f, angle, 0f);
-
-            foreach (var render in selectedBlockRenders)
-            {
-                Vector3 originalLocalPos = render.Matrix.GetPosition();
-
-                // Simulate RotateAround: move to pivot space, rotate, move back
-                Vector3 preRotOffset = originalLocalPos - pivotPos;
-                Vector3 rotatedOffset = rot * preRotOffset;
-                Vector3 rotatedPosition = pivotPos + rotatedOffset;
-
-                // Apply rotated block offset
-                Vector3Int rotatedBlockOffset = ToyBox3DUtility.RotateBlockOffset(size, rotation);
-                rotatedPosition += (Vector3)rotatedBlockOffset - offset;
-
-                //SetMatrixTransform(render, rotatedPosition, rot);
-            }
-        }
-
-
-        #region Draw Methods
-
-        public void DrawCellGridRender(Camera viewport, Vector3 pos)
-        {
-            Matrix4x4 basis = Matrix4x4.TRS(
-                pos,
-                Quaternion.identity,
-                Vector3.one
-            );
-
-            Debug.Log(cellGridRender);
-
-            Material material = cellGridRender.Material;
-
-            material.SetPass(0);
-            material.SetFloat("_FadeDistance", 200 * 0.1f);
+            Material material = render.Material;
             material.SetVector("_FadeOrigin", pos);
-            material.renderQueue = 2501;
-
-            cellGridRender.Draw(viewport, basis);
         }
 
-        public void DrawQuadrantGridRender(Camera viewport, Vector3 pos)
+        public void ModifyQuadrentGridRender(Vector3 pos)
         {
+            Render render = quadrantGridRender.Renders[0];
+            render.Matrix.Position = pos;
 
-            Matrix4x4 basis = Matrix4x4.TRS(
-                pos,
-                Quaternion.identity,
-                Vector3.one
-            );
-
-            Material material = quadrantGridRender.Material;
-
-            material.SetPass(0);
-            material.SetFloat("_FadeDistance", 200 * 0.5f);
+            Material material = render.Material;
             material.SetVector("_FadeOrigin", pos);
-            material.renderQueue = 2502;
-
-            quadrantGridRender.Draw(viewport, basis);
         }
 
-        public void DrawSelectedCellRender(Camera viewport, Vector3Int pivot, Vector3Int size, Quaternion rot)
+        public void ModifySelectedCellRender(Vector3Int cell, Vector3Int size, BlockRotation rot)
         {
             Vector3 offset = new(
                 size.x % 2 != 0 ? -0.5f : 0f,
@@ -192,35 +158,69 @@ namespace ToyBox3D
                 size.z % 2 != 0 ? -0.5f : 0f
             );
 
-            Matrix4x4 basis = Matrix4x4.TRS(
-                pivot + offset,
-                rot,
-                Vector3.one
+            // Pivot point
+            Vector3 pivot = cell + new Vector3(0.5f, 0, 0.5f);
+
+            Quaternion quat = Quaternion.Euler(0, (float)rot, 0);
+            Vector3 basePos = cell - offset;
+
+            //Rotate around pivot
+            Vector3 rotatedPosition = quat * (basePos - pivot) + pivot;
+
+            Vector3Int rotatedBlockOffset = ToyBox3DUtility.RotateBlockOffset(size, rot);
+            rotatedPosition += (Vector3)rotatedBlockOffset;
+
+            selectedCellRenders.Matrix.Position = rotatedPosition;
+            selectedCellRenders.Matrix.Rotation = quat;
+        }
+
+
+        public void ModifySelectedToyBlock(Vector3Int cell, Vector3Int size, BlockRotation rot)
+        {
+            Vector3 offset = new(
+                size.x % 2 != 0 ? -1f : 0f,
+                0f,
+                size.z % 2 != 0 ? -1f : 0f
             );
 
-            foreach (var render in selectedCellRenders)
-            {
+            // Pivot point
+            Vector3 pivot = cell + new Vector3(0.5f, 0, 0.5f);
 
-                Material material = render.Material;
-                Matrix4x4 matrix = render.Matrix;
+            Quaternion quat = Quaternion.Euler(0, (float)rot, 0);
+            Vector3 basePos = cell - offset;
 
-                material.SetPass(0);
-                material.SetFloat("_FadeDistance", 200 * 0.1f);
-                material.SetVector("_FadeOrigin", matrix.GetPosition());
-                material.renderQueue = 2503;
+            //Rotate around pivot
+            Vector3 rotatedPosition = quat * (basePos - pivot) + pivot;
 
-                render.Draw(viewport, basis);
-            }
+            Vector3Int rotatedBlockOffset = ToyBox3DUtility.RotateBlockOffset(size, rot);
+            rotatedPosition += (Vector3)rotatedBlockOffset;
+
+            selectedBlockRenders.Matrix.Position = rotatedPosition;
+            selectedBlockRenders.Matrix.Rotation = quat;
         }
+        
+        #endregion
+        #region Draw Methods
 
-        public void DrawSelectedToyBlock(Camera viewport, Matrix4x4 basis)
+        public void DrawCellGridRender(Camera viewport)
         {
-            foreach (var render in selectedBlockRenders)
-            {
-                render.Draw(viewport, basis);
-            }
+            cellGridRender.Draw(viewport);
         }
 
+        public void DrawQuadrantGridRender(Camera viewport)
+        {
+            quadrantGridRender.Draw(viewport);
+        }
+
+        public void DrawSelectedCellRender(Camera viewport)
+        {
+            selectedCellRenders.Draw(viewport);
+        }
+
+        public void DrawSelectedToyBlock(Camera viewport)
+        {
+            selectedBlockRenders.Draw(viewport);
+        }
 
         #endregion
 
@@ -230,16 +230,8 @@ namespace ToyBox3D
         {
             cellGridRender?.Destroy();
             quadrantGridRender?.Destroy();
-
-            foreach (var render in selectedCellRenders)
-            {
-                render?.Destroy();
-            }
-
-            foreach (var render in selectedBlockRenders)
-            {
-                render?.Destroy();
-            }
+            selectedCellRenders?.Destroy();
+            selectedBlockRenders?.Destroy();
         }
 
         #endregion
