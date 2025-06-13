@@ -21,8 +21,6 @@ namespace ToyBox3D
             public bool CanInsertBlock;
         }
 
-
-
         private ToyBox3D toyBox => (ToyBox3D)target;
         private ToyBoxBrowser browser;
         private GridRender gridRender;
@@ -38,6 +36,13 @@ namespace ToyBox3D
         [NonSerialized]
         private Vector3Int? lastCellSelection;
         private int currentLayer = 0;
+
+        private Color selectedAreaColor;
+        private Material selectedAreaMaterial;
+        private bool selecting = false;
+        private Vector3 selectionStart = Vector3.zero;
+        private Vector3 selectionEnd = Vector3.zero;
+        private Render selectionRender;
 
         public override VisualElement CreateInspectorGUI()
         {
@@ -63,7 +68,7 @@ namespace ToyBox3D
 
         private void OnEnable()
         {
-            browser = ToyBoxBrowser.GetWindow<ToyBoxBrowser>();
+            browser = EditorWindow.GetWindow<ToyBoxBrowser>();
 
             if (!EditorWindow.HasOpenInstances<ToyBoxBrowser>())
             {
@@ -93,6 +98,13 @@ namespace ToyBox3D
             gridRender.BuildCellGridRender(
                 toyBox.CellScale,
                 toyBox.CellGridColor);
+            
+            // TODO: Make these customisable?
+            selectedAreaColor = new Color(0.2f, 0.2f, 0.5f, 0.5f);
+            selectedAreaMaterial = new Material(Shader.Find("Custom/QuadShader"))
+            {
+                color = selectedAreaColor
+            };
         }
 
         public override void OnInspectorGUI()
@@ -126,8 +138,6 @@ namespace ToyBox3D
 
                 lastCellSelection = selectedCell;
             }
-
-            
 
             var context = new FrameContext
             {
@@ -196,6 +206,7 @@ namespace ToyBox3D
                     if (e.button == 0)
                     {
                         Debug.LogFormat("Select start: {0}", ctx.MouseIntersect);
+                        selectionStart = ctx.MouseIntersect;
                         used = true;
                     }
                 }
@@ -204,6 +215,18 @@ namespace ToyBox3D
                     if (e.button == 0)
                     {
                         Debug.LogFormat("Select end: {0}", ctx.MouseIntersect);
+                        selecting = false;
+                        used = true;
+                    }
+                }
+                else if (e.type == EventType.MouseDrag)
+                {
+                    if (e.button == 0)
+                    {
+                        Debug.LogFormat("Select drag: {0}", ctx.MouseIntersect);
+                        selectionEnd = ctx.MouseIntersect;
+                        BuildSelectedAreaMesh(selectionStart, selectionEnd);
+                        selecting = true;
                         used = true;
                     }
                 }
@@ -313,6 +336,11 @@ namespace ToyBox3D
             gridRender.DrawCellGridRender(ctx.Camera);
             gridRender.DrawQuadrantGridRender(ctx.Camera);
 
+            if (selecting)
+            {
+                DrawSelectedAreaMesh();
+            }
+
             if (browser.CurrentTool == ToolType.Paint)
             {
                 if (selectedBlock)
@@ -348,6 +376,26 @@ namespace ToyBox3D
         {
             blockRotation = (BlockRotation)(((int)blockRotation + 270) % 360); // +270 == -90 mod 360
             Debug.Log(blockRotation);
+        }
+
+        private void BuildSelectedAreaMesh(Vector3 start, Vector3 end)
+        {
+            Vector3 centre_point = start + (end - start) * 0.5f;
+            Vector3 size = new Vector3(
+                Mathf.Abs(end.x - start.x),
+                Mathf.Abs(end.y - start.y),
+                Mathf.Abs(end.z - start.z)
+            );
+            Mesh mesh = ToyBox3DUtility.BuildQuadMesh(new Vector2(size.x, size.z), selectedAreaColor);
+            selectionRender = new Render(mesh, selectedAreaMaterial, new Matrix(Matrix4x4.TRS(centre_point, Quaternion.identity, Vector3.one)));
+        }
+        private void ModifySelectedAreaMesh()
+        {
+        }
+
+        private void DrawSelectedAreaMesh()
+        {
+            selectionRender.Draw(SceneView.lastActiveSceneView.camera, new Matrix(Matrix4x4.identity));
         }
 
         private void Copy()
