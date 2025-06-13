@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -35,6 +36,9 @@ namespace ToyBox3D
 
         private ToolType currentTool = ToolType.Select;
         public ToolType CurrentTool => currentTool;
+
+        private ToolbarPopupSearchField searchField;
+        private ToyBlockCollection selectedCollection;
 
         public event Action OnClearCells;
         public event Action OnRotateBlockLeft;
@@ -160,6 +164,7 @@ namespace ToyBox3D
                 });
             }
 
+
             Slider sizeSlider = root.Q<Slider>("PrefabSizeSlider");
             sizeSlider.RegisterValueChangedCallback(evt =>
             {
@@ -208,6 +213,17 @@ namespace ToyBox3D
             layerTextField = rootVisualElement.Q<IntegerField>("LayerText");
             layerUpButton = rootVisualElement.Q<Button>("LayerUp");
             layerDownButton = rootVisualElement.Q<Button>("LayerDown");
+
+            //searchField = rootVisualElement.Q<ToolbarPopupSearchField>("CollectionSearch");
+
+            //searchField.value = "Search me";
+            //searchField.menu.AppendAction("Action 1", action => Debug.Log("Action 1"));
+            //searchField.menu.AppendAction("Action 2", action => Debug.Log("Action 2"));
+            //searchField.RegisterValueChangedCallback(evt => Debug.Log("New search value: " + evt.newValue));
+            // searchField.RegisterCallback<ClickEvent>(evt =>
+            // {
+            //     ShowCollectionSearchPopup();
+            // });
 
             clearCellsButton = rootVisualElement.Q<Button>("ClearCells");
 
@@ -350,6 +366,7 @@ namespace ToyBox3D
 
             selectedEntry = null;
         }
+
 
         private bool TryAwaitPreview(GameObject prefab, VisualElement visualElement)
         {

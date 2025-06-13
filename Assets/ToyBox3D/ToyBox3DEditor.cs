@@ -63,7 +63,12 @@ namespace ToyBox3D
 
         private void OnEnable()
         {
-            browser = ToyBoxBrowser.ShowWindow();
+            browser = ToyBoxBrowser.GetWindow<ToyBoxBrowser>();
+
+            if (!EditorWindow.HasOpenInstances<ToyBoxBrowser>())
+            {
+                browser = ToyBoxBrowser.ShowWindow();
+            }
 
             browser.Init(
                 onClearCells: ClearAllCells,

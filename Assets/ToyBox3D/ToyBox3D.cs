@@ -53,98 +53,106 @@ namespace ToyBox3D
         /// <summary>
         /// Inserts a block at the origin cell with given size.
         /// </summary>
-        public bool TryInsertBlock(Vector3Int originCell, BlockRotation blockRotation, ToyBlock toyBlock)
+        public bool TryInsertBlock(Vector3Int originCell, BlockRotation rotation, ToyBlock prefab)
         {
-            if (!PrefabUtility.IsPartOfPrefabAsset(toyBlock)) return false;
-            if (!CanInsertBlock(originCell, toyBlock.BlockSize, blockRotation)) return false;
+            if (!PrefabUtility.IsPartOfPrefabAsset(prefab)) return false;
+            if (!CanInsertBlock(originCell, prefab.BlockSize, rotation)) return false;
 
-            ToyBlock newBlock = (ToyBlock)PrefabUtility.InstantiatePrefab(toyBlock, transform);
-            RegisterBlock(new(originCell, blockRotation, newBlock));
+            ToyBlock instance = (ToyBlock)PrefabUtility.InstantiatePrefab(prefab, transform);
+            instance.gameObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.HideInInspector | HideFlags.NotEditable;
+            instance.transform.SetParent(transform, false);
+
+            Vector3Int rotatedOffset = ToyBox3DUtility.RotateBlockOffset(prefab.BlockSize, rotation);
+
+            Vector3 offset = new(
+                prefab.BlockSize.x % 2 != 0 ? 0.5f : 0f,
+                0f,
+                prefab.BlockSize.z % 2 != 0 ? 0.5f : 0f
+            );
+
+            instance.transform.position = originCell - prefab.Bounds + offset;
+            instance.transform.RotateAround(originCell, Vector3.up, (int)rotation);
+            instance.transform.position += rotatedOffset;
+
+            var entry = new BlockEntry(originCell, rotation, instance);
+            
+            if (!RegisterBlockEntry(entry))
+            {
+                DestroyImmediate(instance);
+            }
+
             return true;
         }
 
         public bool CanInsertBlock(Vector3Int originCell, Vector3Int size, BlockRotation rotation)
         {
-            for (int x = 0; x < size.x; x++)
+            foreach (var cell in ComputeBlockCells(originCell, size, rotation))
             {
-                for (int y = 0; y < size.y; y++)
-                {
-                    for (int z = 0; z < size.z; z++)
-                    {
-                        Vector3Int localOffset = new(
-                            Mathf.FloorToInt(x - size.x / 2),
-                            0,
-                            Mathf.FloorToInt(z - size.z / 2)
-                        );
-
-                        Vector3Int rotatedOffset = ToyBox3DUtility.RotateCellOffset(localOffset, rotation);
-
-                        Vector3Int worldPos = originCell + rotatedOffset;
-
-                        if (occupiedCells.ContainsKey(worldPos))
-                            return false;
-                    }
-                }
+                if (occupiedCells.ContainsKey(cell))
+                    return false;
             }
-
             return true;
         }
 
-        private bool RegisterBlock(BlockEntry blockEntry)
+        private bool RegisterBlockEntry(BlockEntry entry)
         {
-            if (blockEntry == null || blockEntry.Asset == null)
+            if (entry == null || entry.Asset == null)
             {
-                Debug.LogError("Null entry");
+                Debug.LogError("Null BlockEntry or Asset");
                 return false;
             }
 
-            ToyBlock asset = blockEntry.Asset;
+            if (PrefabUtility.IsPartOfPrefabAsset(entry.Asset))
+            {
+                Debug.LogError("Tried to register a prefab asset, not an instance.");
+                return false;
+            }
 
-            // Don't register prefab assets, only instances
-            if (PrefabUtility.IsPartOfPrefabAsset(asset))
+            foreach (var cell in ComputeBlockCells(entry.Cell, entry.Asset.BlockSize, entry.Rotation))
+            {
+                if (!occupiedCells.ContainsKey(cell))
+                    occupiedCells[cell] = new List<BlockEntry>();
+
+                occupiedCells[cell].Add(entry);
+            }
+
+            blockEntries.Add(entry);
+            return true;
+        }
+
+        public bool ClearCellBlock(Vector3Int cellPos)
+        {
+            if (!occupiedCells.TryGetValue(cellPos, out var entriesAtCell) || entriesAtCell.Count == 0)
                 return false;
 
-            // Get prefab asset source to read original offset (not used here, actually)
-            GameObject source = PrefabUtility.GetCorrespondingObjectFromSource(asset.gameObject);
-            Vector3Int size = blockEntry.Asset.BlockSize;
+            var uniqueEntries = new HashSet<BlockEntry>(entriesAtCell);
 
-            // Register occupied cells
-            for (int x = 0; x < size.x; x++)
+            foreach (var entry in uniqueEntries)
             {
-                for (int y = 0; y < size.y; y++)
+                if (entry == null || entry.Asset == null)
+                    continue;
+
+                if (!PrefabUtility.IsPartOfPrefabAsset(entry.Asset))
                 {
-                    for (int z = 0; z < size.z; z++)
+                    DestroyImmediate(entry.Asset.gameObject);
+                }
+
+                Vector3Int size = entry.Asset.BlockSize;
+
+                foreach (var worldCell in ComputeBlockCells(entry.Cell, size, entry.Rotation))
+                {
+                    if (occupiedCells.TryGetValue(worldCell, out var list))
                     {
-                        Vector3Int localOffset = new(
-                            Mathf.FloorToInt(x - size.x / 2),
-                            0,
-                            Mathf.FloorToInt(z - size.z / 2)
-                        );
-
-                        Vector3Int rotate = ToyBox3DUtility.RotateCellOffset(localOffset, blockEntry.Rotation);
-                        Vector3Int worldCell = blockEntry.Cell + rotate;
-
-                        if (!occupiedCells.ContainsKey(worldCell))
-                            occupiedCells[worldCell] = new List<BlockEntry>();
-
-                        occupiedCells[worldCell].Add(blockEntry);
+                        list.Remove(entry);
+                        if (list.Count == 0)
+                        {
+                            occupiedCells.Remove(worldCell);
+                        }
                     }
                 }
+
+                blockEntries.Remove(entry);
             }
-
-            blockEntries.Add(blockEntry);
-
-            Vector3 offset = new(
-                size.x % 2 != 0 ? -1f : 0f,
-                0f,
-                size.z % 2 != 0 ? -1f : 0f
-            );
-
-            asset.transform.position = blockEntry.Cell + source.transform.localPosition - offset;
-
-            asset.transform.RotateAround(blockEntry.Cell + new Vector3(0.5f, 0, 0.5f), Vector3.up, (int)blockEntry.Rotation);
-            Vector3Int rotatedOffset = ToyBox3DUtility.RotateBlockOffset(size, blockEntry.Rotation);
-            asset.transform.position += rotatedOffset;
 
             return true;
         }
@@ -165,38 +173,30 @@ namespace ToyBox3D
             initialized = false;
         }
 
+        private IEnumerable<Vector3Int> ComputeBlockCells(
+            Vector3Int originCell,
+            Vector3Int size,
+            BlockRotation rotation)
+        {
+            for (int x = 0; x < size.x; x++)
+            {
+                for (int y = 0; y < size.y; y++)
+                {
+                    for (int z = 0; z < size.z; z++)
+                    {
+                        Vector3Int localOffset = new(
+                            Mathf.FloorToInt(x - size.x / 2),
+                            y,
+                            Mathf.FloorToInt(z - size.z / 2)
+                        );
 
-        //
-        /// <summary>
-        /// Removes the block at the given cell (if any).
-        /// </summary>
-        // public bool ClearCellBlock(Vector3Int cellPos)
-        // {
-        //     if (_occupiedCells.TryGetValue(cellPos, out var origin))
-        //     {
-        //         if (serializedBlocks.TryGetValue(origin, out var data))
-        //         {
-        //             if (data != null)
-        //                 DestroyImmediate(data.gameObject);
-
-        //             // Remove from serialized dictionary
-        //             serializedBlocks.Remove(origin);
-
-        //             // Remove all occupied cells for this block
-        //             for (int x = 0; x < data.BlockSize.x; x++)
-        //                 for (int y = 0; y < data.BlockSize.y; y++)
-        //                     for (int z = 0; z < data.BlockSize.z; z++)
-        //                     {
-        //                         var pos = origin + new Vector3Int(x, y, z);
-        //                         _occupiedCells.Remove(pos);
-        //                     }
-
-        //             return true;
-        //         }
-        //     }
-        //     return false;
-        // }
-
+                        Vector3Int rotatedOffset = ToyBox3DUtility.RotateCellOffset(localOffset, rotation);
+                        yield return originCell + rotatedOffset;
+                    }
+                }
+            }
+        }
+        
         public Vector3 GridToWorld(Vector3Int cell)
         {
             return transform.position + Vector3.Scale(cell, CellScale);
@@ -288,11 +288,11 @@ namespace ToyBox3D
 
             foreach (BlockEntry entry in copy)
             {
-                RegisterBlock(entry);
+                RegisterBlockEntry(entry);
             }
 
             initialized = true;
-        }
+        }//
     }
 #endif
 }

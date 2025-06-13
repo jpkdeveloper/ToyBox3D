@@ -117,9 +117,12 @@ namespace ToyBox3D
 
                 Mesh meshCopy = UnityEngine.Object.Instantiate(mf.sharedMesh);
                 Material materialCopy = UnityEngine.Object.Instantiate(renderer.sharedMaterial);
-                Matrix4x4 localToWorld = mf.transform.localToWorldMatrix;
+                Matrix localToWorld = new(mf.transform.localToWorldMatrix)
+                {
+                    Position = mf.transform.position - toyBlock.Bounds
+                };
 
-                renderList.Add(new Render(meshCopy, materialCopy, new Matrix(localToWorld)));
+                renderList.Add(new Render(meshCopy, materialCopy, localToWorld));
             }
 
             selectedBlockRenders = new RenderTransform(
@@ -159,7 +162,7 @@ namespace ToyBox3D
             );
 
             // Pivot point
-            Vector3 pivot = cell + new Vector3(0.5f, 0, 0.5f);
+            Vector3 pivot = cell;
 
             Quaternion quat = Quaternion.Euler(0, (float)rot, 0);
             Vector3 basePos = cell - offset;
@@ -178,13 +181,13 @@ namespace ToyBox3D
         public void ModifySelectedToyBlock(Vector3Int cell, Vector3Int size, BlockRotation rot)
         {
             Vector3 offset = new(
-                size.x % 2 != 0 ? -1f : 0f,
+                size.x % 2 != 0 ? -0.5f : 0f,
                 0f,
-                size.z % 2 != 0 ? -1f : 0f
+                size.z % 2 != 0 ? -0.5f : 0f
             );
 
             // Pivot point
-            Vector3 pivot = cell + new Vector3(0.5f, 0, 0.5f);
+            Vector3 pivot = cell;
 
             Quaternion quat = Quaternion.Euler(0, (float)rot, 0);
             Vector3 basePos = cell - offset;

@@ -220,5 +220,14 @@ namespace ToyBox3D
             }
         }
 
+        public static Vector3 RoundVector(Vector3 v, int decimals = 2)
+        {
+            return new Vector3(
+                (float)System.Math.Round(v.x, decimals),
+                (float)System.Math.Round(v.y, decimals),
+                (float)System.Math.Round(v.z, decimals)
+            );
+        }
+
     }
 }
