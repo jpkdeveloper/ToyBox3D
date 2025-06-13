@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using Unity.Mathematics;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -223,8 +224,41 @@ namespace ToyBox3D
                 {
                     if (e.button == 0)
                     {
-                        Debug.LogFormat("Selected area {0} -> {1}", selectionStartGridIdx, selectionEndGridIdx);
                         selecting = false;
+                        Debug.LogFormat("Selected area {0} -> {1}", selectionStartGridIdx, selectionEndGridIdx);
+
+                        // TODO: Move this somewhere else
+                        // Get selected assets
+                        HashSet<ToyBox3D.BlockEntry> selected = new HashSet<ToyBox3D.BlockEntry>();
+                        Vector3Int start = new Vector3Int(
+                            Math.Min(selectionStartGridIdx.x, selectionEndGridIdx.x),
+                            Math.Min(selectionStartGridIdx.y, selectionEndGridIdx.y),
+                            Math.Min(selectionStartGridIdx.z, selectionEndGridIdx.z)
+                        );
+                        Vector3Int end = new Vector3Int(
+                            Math.Max(selectionStartGridIdx.x, selectionEndGridIdx.x),
+                            Math.Max(selectionStartGridIdx.y, selectionEndGridIdx.y),
+                            Math.Max(selectionStartGridIdx.z, selectionEndGridIdx.z)
+                        );
+                        for (int x=start.x; x<=end.x; ++x)
+                        {
+                            for (int y=start.y; y<=end.y; ++y)
+                            {
+                                for (int z=start.z; z<=end.z; ++z)
+                                {
+                                    Vector3Int cell = new Vector3Int(x, y, z);
+                                    foreach (ToyBox3D.BlockEntry entry in toyBox.GetBlockEntriesAtCell(cell))
+                                    {
+                                        selected.Add(entry);
+                                    }
+                                }
+                            }
+                        }
+                        foreach (ToyBox3D.BlockEntry entry in selected)
+                        {
+                            Debug.LogFormat("{0} at {1}", entry.Asset.name, entry.Cell);
+                        }
+                        
                         used = true;
                     }
                 }
