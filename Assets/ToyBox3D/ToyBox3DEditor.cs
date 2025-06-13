@@ -36,12 +36,15 @@ namespace ToyBox3D
         [NonSerialized]
         private Vector3Int? lastCellSelection;
         private int currentLayer = 0;
-
+        
+        // Area selection
+        private bool selecting = false;
         private Color selectedAreaColor;
         private Material selectedAreaMaterial;
-        private bool selecting = false;
-        private Vector3 selectionStart = Vector3.zero;
-        private Vector3 selectionEnd = Vector3.zero;
+        private Vector3 selectionStart;
+        private Vector3 selectionEnd;
+        private Vector3Int selectionStartGridIdx;
+        private Vector3Int selectionEndGridIdx;
         private Render selectionRender;
 
         public override VisualElement CreateInspectorGUI()
@@ -154,7 +157,6 @@ namespace ToyBox3D
             SceneView.RepaintAll();
         }
 
-
         private void HandleInput(FrameContext ctx)
         {
             Event e = Event.current;
@@ -205,8 +207,15 @@ namespace ToyBox3D
                 {
                     if (e.button == 0)
                     {
-                        Debug.LogFormat("Select start: {0}", ctx.MouseIntersect);
+                        // Debug.LogFormat("Select start: {0}", ctx.MouseIntersect);
                         selectionStart = ctx.MouseIntersect;
+                        selectionEnd = ctx.MouseIntersect;
+                        selectionStartGridIdx = Vector3Int.FloorToInt(selectionStart);
+                        selectionEndGridIdx = Vector3Int.FloorToInt(selectionEnd);
+
+                        BuildSelectedAreaMesh(selectionStart, selectionEnd);
+
+                        selecting = true;
                         used = true;
                     }
                 }
@@ -214,7 +223,7 @@ namespace ToyBox3D
                 {
                     if (e.button == 0)
                     {
-                        Debug.LogFormat("Select end: {0}", ctx.MouseIntersect);
+                        Debug.LogFormat("Selected area {0} -> {1}", selectionStartGridIdx, selectionEndGridIdx);
                         selecting = false;
                         used = true;
                     }
@@ -223,10 +232,15 @@ namespace ToyBox3D
                 {
                     if (e.button == 0)
                     {
-                        Debug.LogFormat("Select drag: {0}", ctx.MouseIntersect);
+                        // Debug.LogFormat("Select drag: {0}", ctx.MouseIntersect);
                         selectionEnd = ctx.MouseIntersect;
-                        BuildSelectedAreaMesh(selectionStart, selectionEnd);
-                        selecting = true;
+                        Vector3Int idx = Vector3Int.FloorToInt(selectionEnd);
+                        bool buildMesh = idx != selectionEndGridIdx;
+                        selectionEndGridIdx = idx;
+                        if (buildMesh)
+                        {
+                            BuildSelectedAreaMesh(selectionStart, selectionEnd);
+                        }
                         used = true;
                     }
                 }
@@ -380,17 +394,35 @@ namespace ToyBox3D
 
         private void BuildSelectedAreaMesh(Vector3 start, Vector3 end)
         {
-            Vector3 centre_point = start + (end - start) * 0.5f;
-            Vector3 size = new Vector3(
+            // Debug.LogFormat("Build mesh: {0} -> {1}", selectionStartGridIdx, selectionEndGridIdx);
+            if (start.x <= end.x)
+            {
+                start.x = Mathf.Round(start.x - 0.5f);
+                end.x = Mathf.Round(end.x + 0.5f);
+            }
+            else
+            {
+                start.x = Mathf.Round(start.x + 0.5f);
+                end.x = Mathf.Round(end.x - 0.5f);
+            }
+            if (start.z <= end.z)
+            {
+                start.z = Mathf.Round(start.z - 0.5f);
+                end.z = Mathf.Round(end.z + 0.5f);
+            }
+            else
+            {
+                start.z = Mathf.Round(start.z + 0.5f);
+                end.z = Mathf.Round(end.z - 0.5f);
+            }
+            
+            Vector3 centrePoint = start + (end - start) * 0.5f;
+            Vector2 size = new Vector3(
                 Mathf.Abs(end.x - start.x),
-                Mathf.Abs(end.y - start.y),
                 Mathf.Abs(end.z - start.z)
             );
-            Mesh mesh = ToyBox3DUtility.BuildQuadMesh(new Vector2(size.x, size.z), selectedAreaColor);
-            selectionRender = new Render(mesh, selectedAreaMaterial, new Matrix(Matrix4x4.TRS(centre_point, Quaternion.identity, Vector3.one)));
-        }
-        private void ModifySelectedAreaMesh()
-        {
+            Mesh mesh = ToyBox3DUtility.BuildQuadMesh(size, selectedAreaColor);
+            selectionRender = new Render(mesh, selectedAreaMaterial, new Matrix(Matrix4x4.TRS(centrePoint, Quaternion.identity, Vector3.one)));
         }
 
         private void DrawSelectedAreaMesh()
