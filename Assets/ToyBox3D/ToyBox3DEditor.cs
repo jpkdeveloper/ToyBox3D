@@ -117,7 +117,7 @@ namespace ToyBox3D
 
             bool isOccupied = true;
 
-            if (selectedCell != lastCellSelection && selectedBlock != null)
+            if (selectedCell != lastCellSelection && selectedBlock)
             {
                 if (toyBox.CanInsertBlock(selectedCell, selectedBlock.BlockSize, blockRotation))
                 {
@@ -148,20 +148,68 @@ namespace ToyBox3D
         private void HandleInput(FrameContext ctx)
         {
             Event e = Event.current;
-
+            bool used = false;
+            
+            // Common
             if (e.type == EventType.KeyDown)
             {
-                if (e.keyCode == KeyCode.Q) // Shift+R
+                if (e.keyCode == KeyCode.Q)
                 {
                     RotateBlockRight();
-                    e.Use();
-  
+                    used = true;
                 }
-                else if (e.keyCode == KeyCode.E) // Shift+E
+                else if (e.keyCode == KeyCode.E)
                 {
                     RotateBlockLeft();
-                    e.Use();
+                    used = true;
                 }
+                else if (e.keyCode == KeyCode.V && e.control)
+                {
+                    Paste();
+                    used = true;
+                }
+            }
+            
+            // Tool specific
+            if (browser.CurrentTool == ToolType.Paint)
+            {
+                if (e.type == EventType.MouseDown)
+                {
+                    if (e.button == 0)
+                    {
+                        ApplyEntryToCell(ctx);
+                        used = true;
+                    }
+                }
+            } else if (browser.CurrentTool == ToolType.Select)
+            {
+                if (e.type == EventType.KeyDown)
+                {
+                    if (e.keyCode == KeyCode.C && e.control)
+                    {
+                        Copy();
+                        used = true;
+                    }
+                }
+                else if (e.type == EventType.MouseDown)
+                {
+                    if (e.button == 0)
+                    {
+                        Debug.LogFormat("Select start: {0}", ctx.MouseIntersect);
+                        used = true;
+                    }
+                }
+                else if (e.type == EventType.MouseUp)
+                {
+                    if (e.button == 0)
+                    {
+                        Debug.LogFormat("Select end: {0}", ctx.MouseIntersect);
+                        used = true;
+                    }
+                }
+            } else if (browser.CurrentTool == ToolType.Erase)
+            {
+                // TODO
             }
 
             if (e.type == EventType.ScrollWheel && e.shift)
@@ -171,67 +219,25 @@ namespace ToyBox3D
                 {
                     ChangeLayer(currentLayer - 1);
                 }
-
                 else if (e.delta.x < 0)
                 {
                     ChangeLayer(currentLayer + 1);
                 }
 
-                e.Use(); // Prevent Unity from also zooming the scene
+                used = true;
                 return;
-            }
-
-            // Only respond to left or right mouse button on mouse down or drag
-            if (e.type != EventType.MouseDown && e.type != EventType.MouseDrag)
-                return;
-
-            bool used = false;
-
-            switch (e.button)
-            {
-                case 0:
-                    used = HandleLeftClick(e, ctx);
-                    break;
-                case 1:
-                    used = HandleRightClick(e, ctx);
-                    break;
             }
 
             // Only consume the event if it was actually used
             if (used)
+            {
                 e.Use();
-        }
-        private bool HandleLeftClick(Event e, FrameContext ctx)
-        {
-            if (!IsValidClickEvent(e, out bool isCtrlClick))
-                return false;
-
-            if (isCtrlClick) { }
-            //ClearEntryFromCell(ctx);
-            else
-                ApplyEntryToCell(ctx);
-
-            return true;
-        }
-
-        private bool HandleRightClick(Event e, FrameContext ctx)
-        {
-            // Implement right-click behavior if needed
-            return false;
-        }
-
-        private bool IsValidClickEvent(Event e, out bool isCtrlClick)
-        {
-            isCtrlClick = e.control;
-            return e.button == 0 && (e.type == EventType.MouseDown || e.type == EventType.MouseDrag);
+            }
         }
 
         private bool ApplyEntryToCell(FrameContext ctx)
         {
-            if (ctx.SelectedCell == null || selectedBlock == null)
-                return false;
-
-            if (browser.CurrentTool != ToolType.Paint)
+            if (ctx.SelectedCell == null || !selectedBlock)
                 return false;
 
             return toyBox.TryInsertBlock(ctx.SelectedCell, blockRotation, selectedBlock);
@@ -290,7 +296,7 @@ namespace ToyBox3D
         private bool TryGetActiveScene(out SceneView sceneView)
         {
             sceneView = SceneView.lastActiveSceneView;
-            return sceneView != null;
+            return sceneView;
         }
 
         private void HandleRender(FrameContext ctx)
@@ -307,23 +313,28 @@ namespace ToyBox3D
             gridRender.DrawCellGridRender(ctx.Camera);
             gridRender.DrawQuadrantGridRender(ctx.Camera);
 
-            if (selectedBlock != null)
+            if (browser.CurrentTool == ToolType.Paint)
             {
-                gridRender.ModifySelectedCellRender(
-                    ctx.SelectedCell,
-                    selectedBlock.BlockSize,
-                    blockRotation);
+                if (selectedBlock)
+                {
+                    gridRender.ModifySelectedCellRender(
+                        ctx.SelectedCell,
+                        selectedBlock.BlockSize,
+                        blockRotation);
 
-                gridRender.ModifySelectedToyBlock(
-                    ctx.SelectedCell,
-                    selectedBlock.BlockSize,
-                    blockRotation);
+                    gridRender.ModifySelectedToyBlock(
+                        ctx.SelectedCell,
+                        selectedBlock.BlockSize,
+                        blockRotation);
 
-                gridRender.DrawSelectedCellRender(ctx.Camera);
-                gridRender.DrawSelectedToyBlock(ctx.Camera);
+                    gridRender.DrawSelectedCellRender(ctx.Camera);
+                    gridRender.DrawSelectedToyBlock(ctx.Camera);
 
-                //DrawSelectedCells(ctx.SelectedCell.Value, selectedBlock.BlockSize, blockRotation);
-
+                    //DrawSelectedCells(ctx.SelectedCell.Value, selectedBlock.BlockSize, blockRotation);
+                }
+            } else if (browser.CurrentTool == ToolType.Select)
+            {
+                
             }
         }
 
@@ -337,6 +348,16 @@ namespace ToyBox3D
         {
             blockRotation = (BlockRotation)(((int)blockRotation + 270) % 360); // +270 == -90 mod 360
             Debug.Log(blockRotation);
+        }
+
+        private void Copy()
+        {
+            Debug.Log("Copy");
+        }
+        
+        private void Paste()
+        {
+            Debug.Log("Paste");
         }
 
         private void SelectToyBlock(ToyBlock toyBlock)
