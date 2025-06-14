@@ -50,6 +50,18 @@ namespace ToyBox3D
             Deserialize();
         }
 
+        public List<BlockEntry> GetBlockEntriesAtCell(Vector3Int cell)
+        {
+            if (occupiedCells.TryGetValue(cell, out List<ToyBox3D.BlockEntry> blocks))
+            {
+                return blocks;
+            }
+            else
+            {
+                return new List<BlockEntry>();
+            }
+        }
+
         /// <summary>
         /// Inserts a block at the origin cell with given size.
         /// </summary>

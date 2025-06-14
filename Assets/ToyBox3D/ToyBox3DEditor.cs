@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using Unity.Mathematics;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -21,8 +22,6 @@ namespace ToyBox3D
             public bool CanInsertBlock;
         }
 
-
-
         private ToyBox3D toyBox => (ToyBox3D)target;
         private ToyBoxBrowser browser;
         private GridRender gridRender;
@@ -38,6 +37,16 @@ namespace ToyBox3D
         [NonSerialized]
         private Vector3Int? lastCellSelection;
         private int currentLayer = 0;
+        
+        // Area selection
+        private bool selecting = false;
+        private Color selectedAreaColor;
+        private Material selectedAreaMaterial;
+        private Vector3 selectionStart;
+        private Vector3 selectionEnd;
+        private Vector3Int selectionStartGridIdx;
+        private Vector3Int selectionEndGridIdx;
+        private Render selectionRender;
 
         public override VisualElement CreateInspectorGUI()
         {
@@ -63,7 +72,7 @@ namespace ToyBox3D
 
         private void OnEnable()
         {
-            browser = ToyBoxBrowser.GetWindow<ToyBoxBrowser>();
+            browser = EditorWindow.GetWindow<ToyBoxBrowser>();
 
             if (!EditorWindow.HasOpenInstances<ToyBoxBrowser>())
             {
@@ -93,6 +102,13 @@ namespace ToyBox3D
             gridRender.BuildCellGridRender(
                 toyBox.CellScale,
                 toyBox.CellGridColor);
+            
+            // TODO: Make these customisable?
+            selectedAreaColor = new Color(0.2f, 0.2f, 0.5f, 0.5f);
+            selectedAreaMaterial = new Material(Shader.Find("Custom/QuadShader"))
+            {
+                color = selectedAreaColor
+            };
         }
 
         public override void OnInspectorGUI()
@@ -127,8 +143,6 @@ namespace ToyBox3D
                 lastCellSelection = selectedCell;
             }
 
-            
-
             var context = new FrameContext
             {
                 Camera = camera,
@@ -143,7 +157,6 @@ namespace ToyBox3D
 
             SceneView.RepaintAll();
         }
-
 
         private void HandleInput(FrameContext ctx)
         {
@@ -195,7 +208,15 @@ namespace ToyBox3D
                 {
                     if (e.button == 0)
                     {
-                        Debug.LogFormat("Select start: {0}", ctx.MouseIntersect);
+                        // Debug.LogFormat("Select start: {0}", ctx.MouseIntersect);
+                        selectionStart = ctx.MouseIntersect;
+                        selectionEnd = ctx.MouseIntersect;
+                        selectionStartGridIdx = Vector3Int.FloorToInt(selectionStart);
+                        selectionEndGridIdx = Vector3Int.FloorToInt(selectionEnd);
+
+                        BuildSelectedAreaMesh(selectionStart, selectionEnd);
+
+                        selecting = true;
                         used = true;
                     }
                 }
@@ -203,7 +224,57 @@ namespace ToyBox3D
                 {
                     if (e.button == 0)
                     {
-                        Debug.LogFormat("Select end: {0}", ctx.MouseIntersect);
+                        selecting = false;
+                        Debug.LogFormat("Selected area {0} -> {1}", selectionStartGridIdx, selectionEndGridIdx);
+
+                        // TODO: Move this somewhere else
+                        // Get selected assets
+                        HashSet<ToyBox3D.BlockEntry> selected = new HashSet<ToyBox3D.BlockEntry>();
+                        Vector3Int start = new Vector3Int(
+                            Math.Min(selectionStartGridIdx.x, selectionEndGridIdx.x),
+                            Math.Min(selectionStartGridIdx.y, selectionEndGridIdx.y),
+                            Math.Min(selectionStartGridIdx.z, selectionEndGridIdx.z)
+                        );
+                        Vector3Int end = new Vector3Int(
+                            Math.Max(selectionStartGridIdx.x, selectionEndGridIdx.x),
+                            Math.Max(selectionStartGridIdx.y, selectionEndGridIdx.y),
+                            Math.Max(selectionStartGridIdx.z, selectionEndGridIdx.z)
+                        );
+                        for (int x=start.x; x<=end.x; ++x)
+                        {
+                            for (int y=start.y; y<=end.y; ++y)
+                            {
+                                for (int z=start.z; z<=end.z; ++z)
+                                {
+                                    Vector3Int cell = new Vector3Int(x, y, z);
+                                    foreach (ToyBox3D.BlockEntry entry in toyBox.GetBlockEntriesAtCell(cell))
+                                    {
+                                        selected.Add(entry);
+                                    }
+                                }
+                            }
+                        }
+                        foreach (ToyBox3D.BlockEntry entry in selected)
+                        {
+                            Debug.LogFormat("{0} at {1}", entry.Asset.name, entry.Cell);
+                        }
+                        
+                        used = true;
+                    }
+                }
+                else if (e.type == EventType.MouseDrag)
+                {
+                    if (e.button == 0)
+                    {
+                        // Debug.LogFormat("Select drag: {0}", ctx.MouseIntersect);
+                        selectionEnd = ctx.MouseIntersect;
+                        Vector3Int idx = Vector3Int.FloorToInt(selectionEnd);
+                        bool buildMesh = idx != selectionEndGridIdx;
+                        selectionEndGridIdx = idx;
+                        if (buildMesh)
+                        {
+                            BuildSelectedAreaMesh(selectionStart, selectionEnd);
+                        }
                         used = true;
                     }
                 }
@@ -313,6 +384,11 @@ namespace ToyBox3D
             gridRender.DrawCellGridRender(ctx.Camera);
             gridRender.DrawQuadrantGridRender(ctx.Camera);
 
+            if (selecting)
+            {
+                DrawSelectedAreaMesh();
+            }
+
             if (browser.CurrentTool == ToolType.Paint)
             {
                 if (selectedBlock)
@@ -348,6 +424,44 @@ namespace ToyBox3D
         {
             blockRotation = (BlockRotation)(((int)blockRotation + 270) % 360); // +270 == -90 mod 360
             Debug.Log(blockRotation);
+        }
+
+        private void BuildSelectedAreaMesh(Vector3 start, Vector3 end)
+        {
+            // Debug.LogFormat("Build mesh: {0} -> {1}", selectionStartGridIdx, selectionEndGridIdx);
+            if (start.x <= end.x)
+            {
+                start.x = Mathf.Round(start.x - 0.5f);
+                end.x = Mathf.Round(end.x + 0.5f);
+            }
+            else
+            {
+                start.x = Mathf.Round(start.x + 0.5f);
+                end.x = Mathf.Round(end.x - 0.5f);
+            }
+            if (start.z <= end.z)
+            {
+                start.z = Mathf.Round(start.z - 0.5f);
+                end.z = Mathf.Round(end.z + 0.5f);
+            }
+            else
+            {
+                start.z = Mathf.Round(start.z + 0.5f);
+                end.z = Mathf.Round(end.z - 0.5f);
+            }
+            
+            Vector3 centrePoint = start + (end - start) * 0.5f;
+            Vector2 size = new Vector3(
+                Mathf.Abs(end.x - start.x),
+                Mathf.Abs(end.z - start.z)
+            );
+            Mesh mesh = ToyBox3DUtility.BuildQuadMesh(size, selectedAreaColor);
+            selectionRender = new Render(mesh, selectedAreaMaterial, new Matrix(Matrix4x4.TRS(centrePoint, Quaternion.identity, Vector3.one)));
+        }
+
+        private void DrawSelectedAreaMesh()
+        {
+            selectionRender.Draw(SceneView.lastActiveSceneView.camera, new Matrix(Matrix4x4.identity));
         }
 
         private void Copy()
