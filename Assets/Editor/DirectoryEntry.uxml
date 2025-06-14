@@ -1,0 +1,4 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="True">
+    <Style src="project://database/Assets/Editor/UnityColor.uss?fileID=7433441132597879392&amp;guid=384b50d7e466f0848a3c530c41dd2007&amp;type=3#UnityColor" />
+    <ui:Button text="Button" name="DirectoryEntry" style="align-items: flex-start; margin-top: 0; margin-right: 0; margin-bottom: 0; margin-left: 0; padding-top: 0; padding-right: 0; padding-bottom: 0; padding-left: 0; -unity-text-align: middle-left;" />
+</ui:UXML>

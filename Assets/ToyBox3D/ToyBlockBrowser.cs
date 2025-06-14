@@ -12,12 +12,13 @@ namespace ToyBox3D
         public static ToyBoxBrowser ShowWindow() => GetWindow<ToyBoxBrowser>("ToyBox");
 
         private VisualTreeAsset mainUXML;
-        private VisualTreeAsset prefabEntryTemplate;
+        private VisualTreeAsset blockEntryTemplate;
+        private VisualTreeAsset directoryEntryTemplate;
+
         private ScrollView scrollView;
         private VisualElement selectedEntry;
 
         private Dictionary<VisualElement, ToyBlock> toyBlockPreviewDict;
-        // Store callbacks for each VisualElement to unsubscribe properly
         private Dictionary<VisualElement, EditorApplication.CallbackFunction> previewCallbacks;
 
         private Button paintBrushButton;
@@ -26,7 +27,6 @@ namespace ToyBox3D
 
         private Button rotateLeftButton;
         private Button rotateRightButton;
-
 
         private IntegerField layerTextField;
         private Button layerUpButton;
@@ -37,8 +37,12 @@ namespace ToyBox3D
         private ToolType currentTool = ToolType.Select;
         public ToolType CurrentTool => currentTool;
 
-        private ToolbarPopupSearchField searchField;
-        private ToyBlockCollection selectedCollection;
+        private ToolbarSearchField searchField;
+        private ToolbarSearchField blockSearchField;
+        private VisualElement searchResultsContainer;
+        private List<string> allToyBlockDirs;
+
+        private int currentLayer = 0;
 
         public event Action OnClearCells;
         public event Action OnRotateBlockLeft;
@@ -48,8 +52,6 @@ namespace ToyBox3D
         public event Action OnLayerIncremented;
         public event Action OnLayerDecremented;
         public event Action<int> OnLayerInput;
-
-        private int currentLayer = 0;
 
         public void Init(
             Action onClearCells = null,
@@ -88,20 +90,20 @@ namespace ToyBox3D
 
         private void OnEnable()
         {
-            mainUXML = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/Editor/ToyBoxBrowser.uxml");
-            prefabEntryTemplate = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/Editor/ToyBoxBlockEntry.uxml");
+            LoadAssets();
             toyBlockPreviewDict = new Dictionary<VisualElement, ToyBlock>();
             previewCallbacks = new Dictionary<VisualElement, EditorApplication.CallbackFunction>();
         }
 
         private void OnDisable()
         {
-            // Unsubscribe all preview callbacks to avoid leaks
-            foreach (var callback in previewCallbacks.Values)
-            {
-                EditorApplication.update -= callback;
-            }
-            previewCallbacks.Clear();
+            UnsubscribePreviewCallbacks();
+        }
+
+        public void CreateGUI()
+        {
+            SetupWindow();
+            SetupToolbar();
         }
 
         public void UpdateLayerDisplay(int value)
@@ -110,15 +112,16 @@ namespace ToyBox3D
             {
                 layerTextField.value = value;
             }
-
             currentLayer = value;
         }
 
-        public void CreateGUI()
+        // ---------- Setup Methods ----------
+
+        private void LoadAssets()
         {
-            SetupWindow();
-            SetupToolbar();
-            PopulateBlocks();
+            mainUXML = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/Editor/ToyBoxBrowser.uxml");
+            blockEntryTemplate = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/Editor/BlockEntry.uxml");
+            directoryEntryTemplate = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Assets/Editor/DirectoryEntry.uxml");
         }
 
         private void SetupWindow()
@@ -130,41 +133,13 @@ namespace ToyBox3D
             scrollView = rootVisualElement.Q<ScrollView>("PrefabScrollView");
             scrollView.Clear();
 
-            string[] guids = AssetDatabase.FindAssets("t:GameObject", new[] { "Assets/ToyBox3D/ToyBlocks" });
+            allToyBlockDirs = GetToyBlockDirectories();
 
-            foreach (string guid in guids)
-            {
-                string path = AssetDatabase.GUIDToAssetPath(guid);
-                GameObject gameObject = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                if (gameObject == null || !gameObject.TryGetComponent(out ToyBlock toyBlock)) continue;
+            SetupSizeSlider(root);
+        }
 
-                VisualElement entry = prefabEntryTemplate.CloneTree();
-                VisualElement visualElement = entry.Q<VisualElement>("PrefabElement");
-
-                // Subscribe to EditorApplication.update with a stored callback to unsubscribe later
-                EditorApplication.CallbackFunction callback = null;
-                callback = () =>
-                {
-                    if (TryAwaitPreview(gameObject, visualElement))
-                    {
-                        EditorApplication.update -= callback;
-                        previewCallbacks.Remove(visualElement);
-                    }
-                };
-                previewCallbacks[visualElement] = callback;
-                EditorApplication.update += callback;
-
-                entry.Q<Label>("LabelText").text = toyBlock.name;
-                scrollView.Add(entry);
-                toyBlockPreviewDict[entry] = toyBlock;
-
-                entry.RegisterCallback<ClickEvent>(evt =>
-                {
-                    SelectEntry(entry);
-                });
-            }
-
-
+        private void SetupSizeSlider(VisualElement root)
+        {
             Slider sizeSlider = root.Q<Slider>("PrefabSizeSlider");
             sizeSlider.RegisterValueChangedCallback(evt =>
             {
@@ -172,8 +147,7 @@ namespace ToyBox3D
                 const float LABEL_MIN_SCALE = 0.8f;
                 const float LABEL_TEXT_SIZE = 14f;
 
-                float sliderValue = evt.newValue;
-                float t = sliderValue / 100f;
+                float t = evt.newValue / 100f;
 
                 float prefabScale = Mathf.Lerp(PREFAB_MIN_SCALE, 1f, t);
                 float labelScale = Mathf.Lerp(LABEL_MIN_SCALE, 1f, t);
@@ -181,14 +155,13 @@ namespace ToyBox3D
                 foreach (var kvp in toyBlockPreviewDict)
                 {
                     VisualElement entry = kvp.Key;
-                    var prefabElement = entry.Q<VisualElement>("EntryElement");
+                    var prefabElement = entry.Q<VisualElement>("BlockEntry");
 
                     float maxWidth = prefabElement.resolvedStyle.maxWidth.value;
-                    float newWidth = maxWidth * prefabScale;
-                    float newHeight = maxWidth * prefabScale;
+                    float newSize = maxWidth * prefabScale;
 
-                    prefabElement.style.width = newWidth;
-                    prefabElement.style.height = newHeight;
+                    prefabElement.style.width = newSize;
+                    prefabElement.style.height = newSize;
 
                     var labelElement = entry.Q<Label>("LabelText");
                     labelElement.style.fontSize = labelScale * LABEL_TEXT_SIZE;
@@ -214,24 +187,22 @@ namespace ToyBox3D
             layerUpButton = rootVisualElement.Q<Button>("LayerUp");
             layerDownButton = rootVisualElement.Q<Button>("LayerDown");
 
-            //searchField = rootVisualElement.Q<ToolbarPopupSearchField>("CollectionSearch");
+            searchField = rootVisualElement.Q<ToolbarSearchField>("CollectionSearchField");
+            searchResultsContainer = rootVisualElement.Q<VisualElement>("CollectionSearchResults");
+            searchResultsContainer.style.display = DisplayStyle.None;
 
-            //searchField.value = "Search me";
-            //searchField.menu.AppendAction("Action 1", action => Debug.Log("Action 1"));
-            //searchField.menu.AppendAction("Action 2", action => Debug.Log("Action 2"));
-            //searchField.RegisterValueChangedCallback(evt => Debug.Log("New search value: " + evt.newValue));
-            // searchField.RegisterCallback<ClickEvent>(evt =>
-            // {
-            //     ShowCollectionSearchPopup();
-            // });
+            blockSearchField = rootVisualElement.Q<ToolbarSearchField>("BlockSearchField");
 
             clearCellsButton = rootVisualElement.Q<Button>("ClearCells");
 
+            RegisterToolbarCallbacks();
+        }
 
+        private void RegisterToolbarCallbacks()
+        {
             clearCellsButton.clicked += () => OnClearCells?.Invoke();
             rotateLeftButton.clicked += () => OnRotateBlockLeft?.Invoke();
             rotateRightButton.clicked += () => OnRotateBlockRight?.Invoke();
-
             layerUpButton.clicked += () => OnLayerIncremented?.Invoke();
             layerDownButton.clicked += () => OnLayerDecremented?.Invoke();
 
@@ -243,31 +214,52 @@ namespace ToyBox3D
                 }
             });
 
-            UpdateLayerDisplay(currentLayer);
-                        
-            // refreshButton = rootVisualElement.Q<Button>("RefreshButton");
-            // if (refreshButton != null)
-            // {
-            //     refreshButton.clicked += () => PopulatePrefabs();
-            // }
+            blockSearchField.RegisterValueChangedCallback(evt =>
+            {
+                FilterBlockEntries(evt.newValue);
+            });
+
+            //TODO: some state logic need to figure out
+            searchField.RegisterValueChangedCallback(evt =>
+            {
+                PopulateDirectoryResults(evt.newValue);
+            });
+
+            searchField.RegisterCallback<FocusInEvent>(_ =>
+            {
+                PopulateDirectoryResults(searchField.value);
+            });
+
+            searchField.RegisterCallback<FocusOutEvent>(_ =>
+            {
+                Debug.Log("CALLED");
+                EditorApplication.delayCall += () =>
+                {
+                    var focused = rootVisualElement.panel?.focusController?.focusedElement;
+
+                    if (!HierarchyFocus(searchResultsContainer, focused))
+                    {
+                        searchResultsContainer.Clear();
+                        searchResultsContainer.style.display = DisplayStyle.None;
+                        Debug.Log("EXIT");
+                    }
+                };
+            });
         }
 
-        private void PopulateBlocks()
+
+        // ---------- Populate Methods ----------
+
+        private void PopulateBlockEntries(string directoryPath)
         {
             if (scrollView == null)
                 return;
 
             scrollView.Clear();
             toyBlockPreviewDict.Clear();
+            UnsubscribePreviewCallbacks();
 
-            // Unsubscribe previous preview callbacks when repopulating blocks
-            foreach (var callback in previewCallbacks.Values)
-            {
-                EditorApplication.update -= callback;
-            }
-            previewCallbacks.Clear();
-
-            string[] guids = AssetDatabase.FindAssets("t:GameObject", new[] { "Assets/ToyBox3D/ToyBlocks" });
+            string[] guids = AssetDatabase.FindAssets("t:GameObject", new[] { directoryPath });
 
             foreach (string guid in guids)
             {
@@ -275,31 +267,109 @@ namespace ToyBox3D
                 GameObject gameObject = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if (gameObject == null || !gameObject.TryGetComponent(out ToyBlock toyBlock)) continue;
 
-                VisualElement entry = prefabEntryTemplate.CloneTree();
-                VisualElement visualElement = entry.Q<VisualElement>("PrefabElement");
+                VisualElement entry = blockEntryTemplate.CloneTree();
+                VisualElement visualElement = entry.Q<VisualElement>("BlockImage");
 
-                EditorApplication.CallbackFunction callback = null;
-                callback = () =>
-                {
-                    if (TryAwaitPreview(gameObject, visualElement))
-                    {
-                        EditorApplication.update -= callback;
-                        previewCallbacks.Remove(visualElement);
-                    }
-                };
-                previewCallbacks[visualElement] = callback;
-                EditorApplication.update += callback;
+                AddBlockPreviewCallback(gameObject, visualElement);
 
                 entry.Q<Label>("LabelText").text = toyBlock.name;
                 scrollView.Add(entry);
                 toyBlockPreviewDict[entry] = toyBlock;
 
-                entry.RegisterCallback<ClickEvent>(evt =>
-                {
-                    SelectEntry(entry);
-                });
+                entry.RegisterCallback<ClickEvent>(_ => SelectBlockEntry(entry));
             }
+
+            FilterBlockEntries(blockSearchField?.value ?? string.Empty);
         }
+
+        private void AddBlockPreviewCallback(GameObject prefab, VisualElement visualElement)
+        {
+            EditorApplication.CallbackFunction callback = null;
+            callback = () =>
+            {
+                if (TryAwaitPreview(prefab, visualElement))
+                {
+                    EditorApplication.update -= callback;
+                    previewCallbacks.Remove(visualElement);
+                }
+            };
+            previewCallbacks[visualElement] = callback;
+            EditorApplication.update += callback;
+        }
+
+        private void PopulateDirectoryResults(string filter)
+        {
+            searchResultsContainer.Clear();
+
+            bool hasResults = false;
+
+            foreach (string dir in allToyBlockDirs)
+            {
+                if (string.IsNullOrEmpty(filter) || dir.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    hasResults = true;
+
+                    VisualElement entry = directoryEntryTemplate.Instantiate();
+                    Button button = entry.Q<Button>("DirectoryEntry");
+                    button.text = dir;
+
+                    button.RegisterCallback<ClickEvent>(_ =>
+                    {
+                        searchField.value = dir;
+                        PopulateBlockEntries(dir);
+                        searchResultsContainer.style.display = DisplayStyle.None;
+                    });
+
+                    searchResultsContainer.Add(entry);
+                }
+            }
+
+            searchResultsContainer.style.display = hasResults ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        // ---------- Selection Methods ----------
+
+        private void SelectBlockEntry(VisualElement entry)
+        {
+            if (entry == null) return;
+            if (!toyBlockPreviewDict.TryGetValue(entry, out ToyBlock toyBlock)) return;
+
+            DeselectBlockEntry();
+
+            selectedEntry = entry;
+
+            var prefabElement = entry.Q<VisualElement>("BlockEntry");
+            var labelSpace = entry.Q<VisualElement>("LabelSpace");
+
+            prefabElement?.AddToClassList("selected-entry");
+            labelSpace?.AddToClassList("selected-entry");
+
+            prefabElement?.MarkDirtyRepaint();
+            labelSpace?.MarkDirtyRepaint();
+
+            OnBlockSelected?.Invoke(toyBlock);
+        }
+
+        private void DeselectBlockEntry()
+        {
+            if (selectedEntry == null)
+                return;
+
+            OnBlockDeselected?.Invoke();
+
+            var prefabElement = selectedEntry.Q<VisualElement>("BlockEntry");
+            var labelSpace = selectedEntry.Q<VisualElement>("LabelSpace");
+
+            prefabElement?.RemoveFromClassList("selected-entry");
+            labelSpace?.RemoveFromClassList("selected-entry");
+
+            prefabElement?.MarkDirtyRepaint();
+            labelSpace?.MarkDirtyRepaint();
+
+            selectedEntry = null;
+        }
+
+        // ---------- Helper Methods ----------
 
         private void SetActiveTool(ToolType tool)
         {
@@ -323,50 +393,35 @@ namespace ToyBox3D
             }
         }
 
-
-        private void SelectEntry(VisualElement entry)
+        private List<string> GetToyBlockDirectories()
         {
-            if (entry == null) return;
+            string[] guids = AssetDatabase.FindAssets("t:Prefab");
+            HashSet<string> directories = new();
 
-            if (!toyBlockPreviewDict.TryGetValue(entry, out ToyBlock toyBlock))
+            foreach (var guid in guids)
             {
-                return;
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab != null && prefab.GetComponent<ToyBlock>() != null)
+                {
+                    string dir = System.IO.Path.GetDirectoryName(path);
+                    directories.Add(dir);
+                }
             }
 
-            DeselectEntry();
-            selectedEntry = entry;
-
-            var prefabElement = entry.Q<VisualElement>("PrefabElement");
-            var labelSpace = entry.Q<VisualElement>("LabelSpace");
-
-            prefabElement?.AddToClassList("selected-entry");
-            labelSpace?.AddToClassList("selected-entry");
-
-            prefabElement?.MarkDirtyRepaint();
-            labelSpace?.MarkDirtyRepaint();
-
-            OnBlockSelected?.Invoke(toyBlock);
+            List<string> result = new(directories);
+            result.Sort();
+            return result;
         }
 
-        private void DeselectEntry()
+        private void UnsubscribePreviewCallbacks()
         {
-            if (selectedEntry == null)
-                return;
-
-            OnBlockDeselected?.Invoke();
-            
-            var prefabElement = selectedEntry.Q<VisualElement>("PrefabElement");
-            var labelSpace = selectedEntry.Q<VisualElement>("LabelSpace");
-
-            prefabElement?.RemoveFromClassList("selected-entry");
-            labelSpace?.RemoveFromClassList("selected-entry");
-
-            prefabElement?.MarkDirtyRepaint();
-            labelSpace?.MarkDirtyRepaint();
-
-            selectedEntry = null;
+            foreach (var callback in previewCallbacks.Values)
+            {
+                EditorApplication.update -= callback;
+            }
+            previewCallbacks.Clear();
         }
-
 
         private bool TryAwaitPreview(GameObject prefab, VisualElement visualElement)
         {
@@ -374,9 +429,44 @@ namespace ToyBox3D
             if (preview != null)
             {
                 visualElement.style.backgroundImage = new StyleBackground(preview);
-                return true; // preview ready, unsubscribe
+                return true;
             }
-            return false; // preview not ready yet
+            return false;
+        }
+
+        private void FilterBlockEntries(string filter)
+        {
+            foreach (var kvp in toyBlockPreviewDict)
+            {
+                VisualElement entry = kvp.Key;
+                ToyBlock toyBlock = kvp.Value;
+
+                bool matches = string.IsNullOrEmpty(filter) || 
+                            toyBlock.name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
+
+                entry.style.display = matches ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+        }
+
+        private bool HierarchyFocus(VisualElement root, Focusable focused)
+        {
+            var stack = new Stack<VisualElement>();
+            stack.Push(root);
+
+            while (stack.Count > 0)
+            {
+                var current = stack.Pop();
+
+                if (current == focused)
+                    return true;
+
+                for (int i = 0; i < current.childCount; i++)
+                {
+                    stack.Push(current[i]);
+                }
+            }
+
+            return false;
         }
     }
 }
