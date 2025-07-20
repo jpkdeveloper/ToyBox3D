@@ -16,13 +16,13 @@ namespace ToyBox3D
         [Serializable]
         public class BlockEntry
         {
-            public Vector3Int Cell;
+            public Vector3Int PivotCell;
             public BlockRotation Rotation;
             public ToyBlock Asset;
 
-            public BlockEntry(Vector3Int cell, BlockRotation rotation, ToyBlock asset)
+            public BlockEntry(Vector3Int PivotCell, BlockRotation rotation, ToyBlock asset)
             {
-                Cell = cell;
+                this.PivotCell = PivotCell;
                 Rotation = rotation;
                 Asset = asset;
             }
@@ -65,28 +65,28 @@ namespace ToyBox3D
         /// <summary>
         /// Inserts a block at the origin cell with given size.
         /// </summary>
-        public bool TryInsertBlock(Vector3Int originCell, BlockRotation rotation, ToyBlock prefab)
+        public bool TryInsertBlock(Vector3Int selectedCell, BlockRotation rotation, ToyBlock prefab)
         {
             if (!PrefabUtility.IsPartOfPrefabAsset(prefab)) return false;
-            if (!CanInsertBlock(originCell, prefab.BlockSize, rotation)) return false;
+            if (!CanInsertBlock(selectedCell, prefab.BlockSize, rotation)) return false;
 
             ToyBlock instance = (ToyBlock)PrefabUtility.InstantiatePrefab(prefab, transform);
             instance.gameObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.HideInInspector | HideFlags.NotEditable;
             instance.transform.SetParent(transform, false);
 
-            Vector3Int rotatedOffset = ToyBox3DUtility.RotateBlockOffset(prefab.BlockSize, rotation);
+            Vector3Int rotatedOffset = ToyBox3DUtility.GetShiftedBlockOffset(prefab.BlockSize, rotation);
 
             Vector3 offset = new(
-                prefab.BlockSize.x % 2 != 0 ? 0.5f : 0f,
+                prefab.BlockSize.x % 2 != 0 ? -0.5f : 0f,
                 0f,
-                prefab.BlockSize.z % 2 != 0 ? 0.5f : 0f
+                prefab.BlockSize.z % 2 != 0 ? -0.5f : 0f
             );
 
-            instance.transform.position = originCell - prefab.Bounds + offset;
-            instance.transform.RotateAround(originCell, Vector3.up, (int)rotation);
+            instance.transform.position = selectedCell - prefab.Bounds - offset;
+            instance.transform.RotateAround(selectedCell, Vector3.up, (int)rotation);
             instance.transform.position += rotatedOffset;
 
-            var entry = new BlockEntry(originCell, rotation, instance);
+            var entry = new BlockEntry(selectedCell, rotation, instance);
             
             if (!RegisterBlockEntry(entry))
             {
@@ -120,7 +120,7 @@ namespace ToyBox3D
                 return false;
             }
 
-            foreach (var cell in ComputeBlockCells(entry.Cell, entry.Asset.BlockSize, entry.Rotation))
+            foreach (var cell in ComputeBlockCells(entry.PivotCell, entry.Asset.BlockSize, entry.Rotation))
             {
                 if (!occupiedCells.ContainsKey(cell))
                     occupiedCells[cell] = new List<BlockEntry>();
@@ -151,7 +151,7 @@ namespace ToyBox3D
 
                 Vector3Int size = entry.Asset.BlockSize;
 
-                foreach (var worldCell in ComputeBlockCells(entry.Cell, size, entry.Rotation))
+                foreach (var worldCell in ComputeBlockCells(entry.PivotCell, size, entry.Rotation))
                 {
                     if (occupiedCells.TryGetValue(worldCell, out var list))
                     {
@@ -186,7 +186,7 @@ namespace ToyBox3D
         }
 
         private IEnumerable<Vector3Int> ComputeBlockCells(
-            Vector3Int originCell,
+            Vector3Int pivotCell,
             Vector3Int size,
             BlockRotation rotation)
         {
@@ -202,8 +202,8 @@ namespace ToyBox3D
                             Mathf.FloorToInt(z - size.z / 2)
                         );
 
-                        Vector3Int rotatedOffset = ToyBox3DUtility.RotateCellOffset(localOffset, rotation);
-                        yield return originCell + rotatedOffset;
+                        Vector3Int rotatedOffset = ToyBox3DUtility.GetRotatedCellOffset(localOffset, rotation);
+                        yield return pivotCell + rotatedOffset;
                     }
                 }
             }

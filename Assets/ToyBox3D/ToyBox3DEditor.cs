@@ -46,7 +46,7 @@ namespace ToyBox3D
         private Vector3 selectionEnd;
         private Vector3Int selectionStartGridIdx;
         private Vector3Int selectionEndGridIdx;
-        private Render selectionRender;
+        private RenderTransform selectionRender;
 
         public override VisualElement CreateInspectorGUI()
         {
@@ -72,6 +72,7 @@ namespace ToyBox3D
 
         private void OnEnable()
         {
+            gridRender = new();
             browser = EditorWindow.GetWindow<ToyBoxBrowser>();
 
             if (!EditorWindow.HasOpenInstances<ToyBoxBrowser>())
@@ -90,16 +91,14 @@ namespace ToyBox3D
                 onLayerInput: (value) => ChangeLayer(value)
             );
 
-            gridRender = new();
-
             ChangeLayer(0);
 
-            gridRender.BuildQuadrantGridRender(
+            gridRender.BuildQuadrantRender(
                 toyBox.CellScale,
                 toyBox.QuadrantSize,
                 toyBox.QuadrantGridColor);
 
-            gridRender.BuildCellGridRender(
+            gridRender.BuildCellsRender(
                 toyBox.CellScale,
                 toyBox.CellGridColor);
             
@@ -256,7 +255,7 @@ namespace ToyBox3D
                         }
                         foreach (ToyBox3D.BlockEntry entry in selected)
                         {
-                            Debug.LogFormat("{0} at {1}", entry.Asset.name, entry.Cell);
+                            Debug.LogFormat("{0} at {1}", entry.Asset.name, entry.PivotCell);
                         }
                         
                         used = true;
@@ -378,8 +377,8 @@ namespace ToyBox3D
             Vector3 quadrantPivot = toyBox.GetClosestQuadrantPivot(ctx.ForwardIntersect);
             quadrantPivot.y = currentLayer;
 
-            gridRender.ModifyCellGridRender(cellPivot);
-            gridRender.ModifyQuadrentGridRender(quadrantPivot);
+            gridRender.ModifyCellsRender(cellPivot);
+            gridRender.ModifyQuadrentRender(quadrantPivot);
 
             gridRender.DrawCellGridRender(ctx.Camera);
             gridRender.DrawQuadrantGridRender(ctx.Camera);
@@ -393,18 +392,18 @@ namespace ToyBox3D
             {
                 if (selectedBlock)
                 {
-                    gridRender.ModifySelectedCellRender(
+                    gridRender.ModifyHighlightedCells(
                         ctx.SelectedCell,
                         selectedBlock.BlockSize,
                         blockRotation);
 
-                    gridRender.ModifySelectedToyBlock(
+                    gridRender.ModifyToyBlockRenders(
                         ctx.SelectedCell,
                         selectedBlock.BlockSize,
                         blockRotation);
 
-                    gridRender.DrawSelectedCellRender(ctx.Camera);
-                    gridRender.DrawSelectedToyBlock(ctx.Camera);
+                    gridRender.DrawHighlightedCells(ctx.Camera);
+                    gridRender.DrawToyBlockRender(ctx.Camera);
 
                     //DrawSelectedCells(ctx.SelectedCell.Value, selectedBlock.BlockSize, blockRotation);
                 }
@@ -456,7 +455,7 @@ namespace ToyBox3D
                 Mathf.Abs(end.z - start.z)
             );
             Mesh mesh = ToyBox3DUtility.BuildQuadMesh(size, selectedAreaColor);
-            selectionRender = new Render(mesh, selectedAreaMaterial, new Matrix(Matrix4x4.TRS(centrePoint, Quaternion.identity, Vector3.one)));
+            selectionRender = new RenderTransform(mesh, selectedAreaMaterial, new Matrix(Matrix4x4.TRS(centrePoint, Quaternion.identity, Vector3.one)));
         }
 
         private void DrawSelectedAreaMesh()
@@ -480,43 +479,18 @@ namespace ToyBox3D
 
             if (toyBlock != null)
             {
-                gridRender.BuildSelectedCellRender(
+                gridRender.BuildHighlightedCells(
                     toyBox.CellScale,
                     selectedBlock.BlockSize,
                     toyBox.SelectedCellColor);
                     
-                gridRender.BuildSelectedBlockRender(selectedBlock);
+                gridRender.BuildToyBlockPreview(selectedBlock);
             }
         }
 
         private void DeselectToyBlock()
         {
             selectedBlock = null;
-        }
-
-        private void DrawSelectedCells(Vector3Int baseCell, Vector3Int size, BlockRotation rotation)
-        {
-            Vector3 mid = baseCell + new Vector3(0.5f, 0.5f, 0.5f);
-
-            for (int x = 0; x < size.x; x++)
-            {
-                for (int z = 0; z < size.z; z++)
-                {
-                    Vector3Int localOffset = new(
-                        Mathf.FloorToInt(x - size.x / 2),
-                        0,
-                        Mathf.FloorToInt(z - size.z / 2)
-                    );
-
-                    Vector3Int rotatedSize = ToyBox3DUtility.RotateCellOffset(localOffset, rotation);
-
-                    Vector3 finalPos = rotatedSize + mid;
-
-                    Handles.color = Color.green;
-                    Handles.DrawWireCube(finalPos, Vector3.one);
-                }
-
-            }
         }
     }
     

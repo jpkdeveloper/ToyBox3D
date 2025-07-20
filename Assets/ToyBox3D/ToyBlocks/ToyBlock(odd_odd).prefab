@@ -122,5 +122,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   blockSize: {x: 3, y: 1, z: 3}
-  gizmoOffset: {x: 0, y: 0, z: 0}
+  bounds: {x: -0.5, y: 0, z: -0.5}
   wireColor: {r: 0.47854447, g: 1, b: 0, a: 1}

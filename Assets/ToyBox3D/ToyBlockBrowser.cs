@@ -232,7 +232,6 @@ namespace ToyBox3D
 
             searchField.RegisterCallback<FocusOutEvent>(_ =>
             {
-                Debug.Log("CALLED");
                 EditorApplication.delayCall += () =>
                 {
                     var focused = rootVisualElement.panel?.focusController?.focusedElement;
@@ -241,7 +240,6 @@ namespace ToyBox3D
                     {
                         searchResultsContainer.Clear();
                         searchResultsContainer.style.display = DisplayStyle.None;
-                        Debug.Log("EXIT");
                     }
                 };
             });

@@ -26,14 +26,11 @@ namespace ToyBox3D
             List<int> tris = new();
             List<Color> colors = new();
 
-            float halfWidth = size.x * 0.5f;
-            float halfHeight = size.y * 0.5f;
-
-            // Corners in clockwise order (starting bottom-left)
-            Vector3 bl = new(-halfWidth, 0, -halfHeight);
-            Vector3 br = new(halfWidth, 0, -halfHeight);
-            Vector3 tr = new(halfWidth, 0, halfHeight);
-            Vector3 tl = new(-halfWidth, 0, halfHeight);
+            // Pivot is now at bottom-left (0,0,0)
+            Vector3 bl = new(0, 0, 0);
+            Vector3 br = new(size.x, 0, 0);
+            Vector3 tr = new(size.x, 0, size.y);
+            Vector3 tl = new(0, 0, size.y);
 
             verts.Add(bl);
             verts.Add(br);
@@ -66,8 +63,8 @@ namespace ToyBox3D
             float totalWidth = cellSize.x * numLines.x;
             float totalDepth = cellSize.y * numLines.y;
 
-            float minX = -totalWidth * 0.5f;
-            float minZ = -totalDepth * 0.5f;
+            float minX = 0f; // Changed from -0.5 * width
+            float minZ = 0f; // Changed from -0.5 * depth
 
             // Vertical lines
             for (int i = 0; i <= numLines.x; i++)
@@ -112,19 +109,17 @@ namespace ToyBox3D
             List<int> indices = new();
             List<Color> colors = new();
 
-            Vector3 half = size * 0.5f;
-
-            Vector3 offset = new Vector3(0, half.y, 0);
+            // No half offset — start from (0, 0, 0)
             Vector3[] corners = new Vector3[8]
             {
-            new Vector3(-half.x, -half.y, -half.z) + offset,
-            new Vector3( half.x, -half.y, -half.z) + offset,
-            new Vector3( half.x, -half.y,  half.z) + offset,
-            new Vector3(-half.x, -half.y,  half.z) + offset,
-            new Vector3(-half.x,  half.y, -half.z) + offset,
-            new Vector3( half.x,  half.y, -half.z) + offset,
-            new Vector3( half.x,  half.y,  half.z) + offset,
-            new Vector3(-half.x,  half.y,  half.z) + offset
+                new Vector3(0, 0, 0),                       // 0: Bottom-left-front
+                new Vector3(size.x, 0, 0),                  // 1: Bottom-right-front
+                new Vector3(size.x, 0, size.z),             // 2: Bottom-right-back
+                new Vector3(0, 0, size.z),                  // 3: Bottom-left-back
+                new Vector3(0, size.y, 0),                  // 4: Top-left-front
+                new Vector3(size.x, size.y, 0),             // 5: Top-right-front
+                new Vector3(size.x, size.y, size.z),        // 6: Top-right-back
+                new Vector3(0, size.y, size.z)              // 7: Top-left-back
             };
 
             verts.AddRange(corners);
@@ -165,7 +160,8 @@ namespace ToyBox3D
             return mesh;
         }
 
-        public static Vector3Int RotateCellOffset(Vector3Int size, BlockRotation rotation)
+
+        public static Vector3Int GetRotatedCellOffset(Vector3Int size, BlockRotation rotation)
         {
 
             return rotation switch
@@ -178,8 +174,7 @@ namespace ToyBox3D
             };
         }
 
-
-        public static Vector3Int RotateBlockOffset(Vector3Int size, BlockRotation rotation)
+        public static Vector3Int GetShiftedBlockOffset(Vector3Int size, BlockRotation rotation)
         {
             if (size.x % 2 != 0 && size.z % 2 == 0)
             {
@@ -228,6 +223,25 @@ namespace ToyBox3D
                 (float)System.Math.Round(v.z, decimals)
             );
         }
+
+        public static Vector3Int GetCenterCellIndex(Vector3Int size)
+        {
+            return new Vector3Int(
+                Mathf.FloorToInt((size.x - 1) / 2f),
+                Mathf.FloorToInt((size.y - 1) / 2f),
+                Mathf.FloorToInt((size.z - 1) / 2f)
+            );
+        }
+
+        public static Vector3 CellPivotOffset(Vector3Int size, Vector3 cellSize)
+        {
+            return new Vector3(
+                size.x % 2 != 0 ? -cellSize.x / 2f : 0f,
+                size.y % 2 != 0 ? -cellSize.y / 2f : 0f,
+                size.z % 2 != 0 ? -cellSize.z / 2f : 0f
+            );
+        }
+
 
     }
 }

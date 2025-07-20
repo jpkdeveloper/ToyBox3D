@@ -1,68 +1,62 @@
-using System.Collections.Generic;
+using System;
 using UnityEngine;
 
 namespace ToyBox3D
 {
-    public class Render
+    public class RenderTransform
     {
         public Mesh Mesh { get; }
         public Material Material { get; }
-        public Matrix Matrix { get; }
+        public Matrix Matrix;
+        public RenderTransform[] Children;
 
-        public Render(Mesh mesh, Material material, Matrix matrix)
+        public RenderTransform(Matrix matrix, RenderTransform[] children = null)
+        {
+            Matrix = matrix;
+            Children = children ?? Array.Empty<RenderTransform>();
+        }
+
+        public RenderTransform(Mesh mesh, Material material, Matrix matrix, RenderTransform[] children = null)
         {
             Mesh = mesh;
             Material = material;
             Matrix = matrix;
+            Children = children ?? Array.Empty<RenderTransform>();
         }
 
-        public void Draw(Camera viewport, Matrix offset)
+        public void Draw(Camera viewport, Matrix parent = null)
         {
-            var renderParams = new RenderParams(Material)
+            var combined = parent != null ? new Matrix(parent.Value * Matrix.Value) : Matrix;
+
+            if (Mesh != null && Material != null)
             {
-                camera = viewport
-            };
+                var renderParams = new RenderParams(Material)
+                {
+                    camera = viewport
+                };
 
-            Matrix4x4 orientation = (offset * Matrix).Value;
+                Material.SetPass(0);
+                Graphics.RenderMesh(renderParams, Mesh, 0, combined.Value);
+            }
 
-            Material.SetPass(0);
-            Graphics.RenderMesh(renderParams, Mesh, 0, orientation);
-        }
-
-        public void Destroy()
-        {
-            if (Mesh != null) Object.DestroyImmediate(Mesh);
-            if (Material != null) Object.DestroyImmediate(Material);
-        }
-    }
-
-    public class RenderTransform
-    {
-        public Matrix Matrix;
-        public Render[] Renders;
-
-        public RenderTransform(Matrix matrix, Render[] renders)
-        {
-            Matrix = matrix;
-            Renders = renders;
-        }
-
-        public void Draw(Camera viewport)
-        {
-            foreach (Render render in Renders)
+            foreach (RenderTransform child in Children)
             {
-                render.Draw(viewport, Matrix);
+                child.Draw(viewport, combined);
             }
         }
 
         public void Destroy()
         {
-            foreach (Render render in Renders)
+            if (Mesh != null) UnityEngine.Object.DestroyImmediate(Mesh);
+            if (Material != null) UnityEngine.Object.DestroyImmediate(Material);
+
+            foreach (var child in Children)
             {
-                render.Destroy();
+                child.Destroy();
             }
         }
     }
+
 
     public class Matrix
     {
@@ -77,6 +71,12 @@ namespace ToyBox3D
         {
             get => Value.GetColumn(3);
             set => Value.SetColumn(3, new Vector4(value.x, value.y, value.z, 1));
+        }
+
+        public Matrix Translate(Vector3 translation)
+        {
+            Value = Matrix4x4.Translate(translation) * Value;
+            return this;
         }
 
         public Vector3 Scale

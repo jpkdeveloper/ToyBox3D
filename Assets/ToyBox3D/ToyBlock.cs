@@ -17,6 +17,7 @@ namespace ToyBox3D
         [SerializeField] private Vector3Int blockSize = new(1, 1, 1);
         [SerializeField] private Vector3 bounds = Vector3.zero;
         [SerializeField] private Color wireColor = Color.green;
+        [SerializeField][HideInInspector] private BlockRotation blockRotation;
 
         public Vector3 Bounds => bounds;
         public Color WireColor => wireColor;
@@ -33,6 +34,5 @@ namespace ToyBox3D
             blockSize.y = Mathf.Max(1, blockSize.y);
             blockSize.z = Mathf.Max(1, blockSize.z);
         }
-        
     }
 }
