@@ -55,14 +55,14 @@ public class ToyBlockEditor : Editor
         }
 
         Handles.color = Color.yellow;
-        Vector3 worldOffset = toyBlock.transform.position + toyBlock.Bounds;
+        Vector3 worldOffset = toyBlock.Bounds;
 
         EditorGUI.BeginChangeCheck();
         Vector3 newHandlePos = Handles.PositionHandle(worldOffset, Quaternion.identity);
         if (EditorGUI.EndChangeCheck())
         {
             Undo.RecordObject(toyBlock, "Move Gizmo Offset");
-            toyBlock.SetBounds(ToyBox3DUtility.RoundVector(newHandlePos - toyBlock.transform.position));
+            toyBlock.SetBounds(ToyBox3DUtility.RoundVector(newHandlePos));
             BuildWireMesh();
             EditorUtility.SetDirty(toyBlock);
         }

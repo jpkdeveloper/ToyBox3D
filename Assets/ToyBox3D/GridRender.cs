@@ -205,37 +205,23 @@ namespace ToyBox3D
 
             Vector3 blockOrigin = cell - rotatedOffset;
 
-            highlightedCells.Matrix.Position = blockOrigin - shiftedOffset;
+            highlightedCells.Matrix.Position = blockOrigin + shiftedOffset;
             highlightedCells.Matrix.Rotation = rotQuat;
         }
 
-        public void ModifyToyBlockRenders(Vector3Int cell, Vector3Int blockSize, BlockRotation rotation)
+        public void ModifyToyBlockRenders(Vector3Int cell, Vector3Int size, BlockRotation rot)
         {
-            // Vector3 offset = new(
-            //     blockSize.x % 2 != 0 ? -0.5f : 0f,
-            //     0f,
-            //     blockSize.z % 2 != 0 ? -0.5f : 0f
-            // );
+            Vector3 centerOffset = ToyBox3DUtility.GetCenterCellIndex(size);
+            centerOffset.y = 0;
 
-            // // Rotation quaternion
-            // Quaternion quat = Quaternion.Euler(0, (float)rotation, 0);
+            Vector3 shiftedOffset = ToyBox3DUtility.GetShiftedBlockOffset(size, rot);
+            Quaternion rotQuat = Quaternion.Euler(0, (float)rot, 0);
+            Vector3 rotatedOffset = rotQuat * centerOffset;
 
-            // // Get the local pivot (center cell in block's local space)
-            Vector3 basePivot = ToyBox3DUtility.GetCenterCellIndex(blockSize);
-            basePivot.y = 0;
+            Vector3 blockOrigin = cell - rotatedOffset;
 
-            Vector3 basePosition = cell - basePivot;
-            // // Offset from pivot to origin in local space (for mesh centering)
-            // Vector3 visualOffset = ToyBox3DUtility.CellPivotOffset(blockSize, Vector3.one); // assuming 1x1x1 cell size
-
-            // Vector3Int shift = ToyBox3DUtility.GetShiftedBlockOffset(blockSize, rotation);
-
-            // // Rotate the block around the clicked cell (pivot)
-            // Vector3 rotatedPosition = quat * (basePosition - (Vector3)cell) + (Vector3)cell;
-
-            // // Apply to your render matrix
-            toyBlockRenders.Matrix.Position = basePosition;
-            // toyBlockRenders.Matrix.Rotation = quat;
+            toyBlockRenders.Matrix.Position = blockOrigin + shiftedOffset;
+            toyBlockRenders.Matrix.Rotation = rotQuat;
         }
         
         #endregion

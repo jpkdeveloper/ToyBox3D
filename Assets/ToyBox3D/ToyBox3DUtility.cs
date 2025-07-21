@@ -181,9 +181,9 @@ namespace ToyBox3D
                 return rotation switch
                 {
                     BlockRotation.Rotation0 => new Vector3Int(0, 0, 0),
-                    BlockRotation.Rotation90 => new Vector3Int(0, 0, 0),
-                    BlockRotation.Rotation180 => new Vector3Int(0, 0, -1),
-                    BlockRotation.Rotation270 => new Vector3Int(-1, 0, 0),
+                    BlockRotation.Rotation90 => new Vector3Int(0, 0, 1),
+                    BlockRotation.Rotation180 => new Vector3Int(1, 0, 2),
+                    BlockRotation.Rotation270 => new Vector3Int(2, 0, 0),
                     _ => new Vector3Int(0, 0, 0)
                 };
             }
@@ -192,9 +192,9 @@ namespace ToyBox3D
                 return rotation switch
                 {
                     BlockRotation.Rotation0 => new Vector3Int(0, 0, 0),
-                    BlockRotation.Rotation90 => new Vector3Int(0, 0, -1),
-                    BlockRotation.Rotation180 => new Vector3Int(-1, 0, -1),
-                    BlockRotation.Rotation270 => new Vector3Int(-1, 0, 0),
+                    BlockRotation.Rotation90 => new Vector3Int(0, 0, 2),
+                    BlockRotation.Rotation180 => new Vector3Int(2, 0, 2),
+                    BlockRotation.Rotation270 => new Vector3Int(2, 0, 0),
                     _ => new Vector3Int(0, 0, 0)
                 };
             }
@@ -203,9 +203,9 @@ namespace ToyBox3D
                 return rotation switch
                 {
                     BlockRotation.Rotation0 => new Vector3Int(0, 0, 0),
-                    BlockRotation.Rotation90 => new Vector3Int(0, 0, -1),
-                    BlockRotation.Rotation180 => new Vector3Int(-1, 0, 0),
-                    BlockRotation.Rotation270 => new Vector3Int(0, 0, 0),
+                    BlockRotation.Rotation90 => new Vector3Int(0, 0, 2),
+                    BlockRotation.Rotation180 => new Vector3Int(2, 0, 1),
+                    BlockRotation.Rotation270 => new Vector3Int(1, 0, 0),
                     _ => new Vector3Int(0, 0, 0)
                 };
             }

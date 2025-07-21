@@ -74,15 +74,12 @@ namespace ToyBox3D
             instance.gameObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.HideInInspector | HideFlags.NotEditable;
             instance.transform.SetParent(transform, false);
 
+
+            Vector3Int centerCellIndex = ToyBox3DUtility.GetCenterCellIndex(prefab.BlockSize);
+            centerCellIndex.y = 0;
             Vector3Int rotatedOffset = ToyBox3DUtility.GetShiftedBlockOffset(prefab.BlockSize, rotation);
 
-            Vector3 offset = new(
-                prefab.BlockSize.x % 2 != 0 ? -0.5f : 0f,
-                0f,
-                prefab.BlockSize.z % 2 != 0 ? -0.5f : 0f
-            );
-
-            instance.transform.position = selectedCell - prefab.Bounds - offset;
+            instance.transform.position = selectedCell - centerCellIndex - prefab.Bounds;
             instance.transform.RotateAround(selectedCell, Vector3.up, (int)rotation);
             instance.transform.position += rotatedOffset;
 
