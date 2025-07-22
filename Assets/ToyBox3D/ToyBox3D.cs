@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 using System;
+using UnityEditor.SceneManagement;
 
 namespace ToyBox3D
 {
@@ -39,8 +40,8 @@ namespace ToyBox3D
         [HideInInspector, SerializeField] private Color quadrantGridColor = Color.blue;
         [HideInInspector, SerializeField] private Color cellGridColor = Color.black;
         [HideInInspector, SerializeField] private Color selectedCellColor = Color.black;
-        [HideInInspector, SerializeField] private List<BlockEntry> blockEntries = new();
-        private Dictionary<Vector3Int, List<BlockEntry>> occupiedCells = new();
+        [HideInInspector, SerializeField] private List<BlockEntry> blockEntries;
+        private readonly Dictionary<Vector3Int, List<BlockEntry>> occupiedCells = new();
 
         [NonSerialized]
         private bool initialized = false;
@@ -71,7 +72,7 @@ namespace ToyBox3D
             if (!CanInsertBlock(selectedCell, prefab.BlockSize, rotation)) return false;
 
             ToyBlock instance = (ToyBlock)PrefabUtility.InstantiatePrefab(prefab, transform);
-            instance.gameObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.HideInInspector | HideFlags.NotEditable;
+            //instance.gameObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.HideInInspector | HideFlags.NotEditable;
             instance.transform.SetParent(transform, false);
 
 
@@ -79,7 +80,10 @@ namespace ToyBox3D
             centerCellIndex.y = 0;
             Vector3Int rotatedOffset = ToyBox3DUtility.GetShiftedBlockOffset(prefab.BlockSize, rotation);
 
-            instance.transform.position = selectedCell - centerCellIndex - prefab.Bounds;
+            Vector3 worldPosCell = selectedCell - centerCellIndex;
+            Vector3 offset = prefab.Bounds - prefab.transform.position;
+
+            instance.transform.position = worldPosCell - offset;
             instance.transform.RotateAround(selectedCell, Vector3.up, (int)rotation);
             instance.transform.position += rotatedOffset;
 
@@ -126,6 +130,9 @@ namespace ToyBox3D
             }
 
             blockEntries.Add(entry);
+
+            EditorUtility.SetDirty(this);
+            EditorSceneManager.MarkSceneDirty(gameObject.scene);
             return true;
         }
 
@@ -290,7 +297,7 @@ namespace ToyBox3D
         public void Deserialize()
         {
             if (initialized) return;
-
+            
             var copy = new List<BlockEntry>(blockEntries);
             blockEntries.Clear();
             occupiedCells.Clear();
